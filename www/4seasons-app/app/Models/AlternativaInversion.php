@@ -21,6 +21,7 @@ class AlternativaInversion extends Model
         'vida_util_anios',
         'valor_salvamento',
         'tasa_tmar',
+        'porcentaje_sensibilidad',
         'justificacion_seleccion',
         'detalle_inversion',
         'detalle_costos_operativos',
@@ -32,6 +33,7 @@ class AlternativaInversion extends Model
         'ingreso_anual' => 0.00,
         'vida_util_anios' => 5,
         'valor_salvamento' => 0.00,
+        'porcentaje_sensibilidad' => 10.00,
     ];
 
     protected function casts(): array
@@ -43,6 +45,7 @@ class AlternativaInversion extends Model
             'vida_util_anios' => 'integer',
             'valor_salvamento' => 'decimal:2',
             'tasa_tmar' => 'decimal:2',
+            'porcentaje_sensibilidad' => 'decimal:2',
         ];
     }
 
@@ -64,6 +67,11 @@ class AlternativaInversion extends Model
     public function fuentesDatos(): HasMany
     {
         return $this->hasMany(FuenteDato::class, 'alternativa_id');
+    }
+
+    public function varianzasAnuales(): HasMany
+    {
+        return $this->hasMany(VarianzaAnual::class, 'alternativa_id')->orderBy('anio');
     }
 
     /**
@@ -102,14 +110,14 @@ class AlternativaInversion extends Model
                     'TMAR' => number_format((float) $this->tasa_tmar, 2, '.', '') . '%',
                 ];
 
-                $todas = $this->fuentesDatos->filter(function (FuenteDato $f) {
-                    return !is_null($f->fuente_evidencia_id) || trim((string) $f->fuente_nota) !== '';
-                });
+                $todasPorDato = $this->fuentesDatos
+                    ->filter(fn (FuenteDato $f) => !is_null($f->fuente_evidencia_id) || trim((string) $f->fuente_nota) !== '')
+                    ->groupBy('dato');
 
                 $resultado = [];
 
                 foreach (FuenteDato::DATO_CHOICES as $clave => $etiqueta) {
-                    $fuentes = $todas->where('dato', $clave)->values();
+                    $fuentes = $todasPorDato->get($clave, collect())->values();
                     $cantidad = $fuentes->count();
 
                     $resultado[] = [

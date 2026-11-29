@@ -91,6 +91,9 @@ RUN a2enmod rewrite headers expires vhost_alias
 COPY docker/apache/sites.conf \
     /etc/apache2/sites-available/laravel.conf
 
+COPY docker/apache/mpm_prefork.conf \
+    /etc/apache2/mods-available/mpm_prefork.conf
+
 COPY docker/inicio /var/www/inicio
 
 RUN echo "ServerName localhost" > /etc/apache2/conf-available/servername.conf \
@@ -105,6 +108,12 @@ RUN echo "ServerName localhost" > /etc/apache2/conf-available/servername.conf \
 COPY docker/php/custom.ini \
     /usr/local/etc/php/conf.d/custom.ini
 
+COPY docker/entrypoint.sh \
+    /usr/local/bin/entrypoint.sh
+
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
+    && chmod +x /usr/local/bin/entrypoint.sh
+
 # ========================================
 # DIRECTORIO DE PROYECTOS
 # ========================================
@@ -113,4 +122,4 @@ WORKDIR /var/www/html
 
 EXPOSE 80 5173
 
-CMD ["apache2-foreground"]
+CMD ["/usr/local/bin/entrypoint.sh"]

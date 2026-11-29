@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 // Rutas públicas
 Route::get('/', [EvaluacionController::class, 'inicio'])->name('inicio');
 Route::get('/dashboard', [EvaluacionController::class, 'dashboard'])->name('dashboard');
+Route::get('/reemplazo', [EvaluacionController::class, 'reemplazo'])->name('reemplazo');
 
 // Autenticación administrativa
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
