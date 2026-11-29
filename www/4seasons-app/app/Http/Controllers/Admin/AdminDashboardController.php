@@ -12,8 +12,16 @@ class AdminDashboardController extends Controller
 {
     public function index(): View
     {
-        $empresa = Empresa::first();
-        $alternativas = AlternativaInversion::with(['empresa'])
+        $empresa = Empresa::select(['id', 'nombre', 'tasa_impuesto', 'propietario_contacto', 'telefono'])->first();
+        $alternativas = AlternativaInversion::select([
+            'id',
+            'nombre',
+            'inversion_inicial',
+            'ingreso_anual',
+            'costo_operativo_anual',
+            'vida_util_anios',
+            'tasa_tmar',
+        ])
             ->withCount(['costos', 'fuentesDatos', 'evidencias'])
             ->orderBy('id')
             ->get();

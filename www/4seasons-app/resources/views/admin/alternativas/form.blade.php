@@ -40,6 +40,7 @@
             ['campo' => 'valor_salvamento', 'etiqueta' => 'Valor de salvamento', 'antes' => '$', 'despues' => null, 'step' => '0.01', 'min' => '0', 'max' => null, 'defecto' => '0.00'],
             ['campo' => 'vida_util_anios', 'etiqueta' => 'Vida útil', 'antes' => null, 'despues' => 'años', 'step' => null, 'min' => '1', 'max' => '50', 'defecto' => 5],
             ['campo' => 'tasa_tmar', 'etiqueta' => 'TMAR', 'antes' => null, 'despues' => '%', 'step' => '0.01', 'min' => '0.01', 'max' => '100', 'defecto' => '12.00'],
+            ['campo' => 'porcentaje_sensibilidad', 'etiqueta' => 'Porcentaje de análisis de sensibilidad', 'antes' => null, 'despues' => '%', 'step' => '0.01', 'min' => '0.01', 'max' => '100', 'defecto' => '10.00'],
         ];
 
         $vidaUtilInicial = max(1, min(50, (int) old('vida_util_anios', $alternativa->vida_util_anios ?? 5)));

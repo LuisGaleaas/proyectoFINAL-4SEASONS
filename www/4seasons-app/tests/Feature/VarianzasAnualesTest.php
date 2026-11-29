@@ -159,7 +159,7 @@ class VarianzasAnualesTest extends TestCase
         $response = $this->get(route('dashboard'));
         $response->assertStatus(200);
         $response->assertSee('Alternativa Variable Dashboard');
-        $response->assertSee('6114.20'); // CAUE con flujos irregulares
+        $response->assertSee('-504.65'); // BAUE (Modo Flujos Netos: VPN * A/P)
         $response->assertSee('-1255.00'); // VPN con flujos irregulares
         $response->assertSee('Año 1');
         $response->assertSee('Año 2');

@@ -12,6 +12,7 @@ services:
       - "127.0.0.1:5177:5177"
     volumes:
       - ./www:/var/www/html
+      - vendor_4seasons:/var/www/html/4seasons-app/vendor
     depends_on:
       db:
         condition: service_healthy
@@ -56,3 +57,4 @@ services:
 volumes:
   postgres_data:
   pgadmin_data:
+  vendor_4seasons:

@@ -60,13 +60,21 @@ class EvidenciaDocumental extends Model
         );
     }
 
+    private ?string $cachedArchivoUrl = null;
+
     /**
      * Devuelve la URL pública del archivo almacenado en storage/app/public/evidencias/.
      */
     protected function archivoUrl(): Attribute
     {
         return Attribute::make(
-            get: fn (): ?string => $this->archivo ? Storage::disk('public')->url($this->archivo) : null
+            get: function (): ?string {
+                if (!$this->archivo) {
+                    return null;
+                }
+
+                return $this->cachedArchivoUrl ??= Storage::disk('public')->url($this->archivo);
+            }
         );
     }
 }

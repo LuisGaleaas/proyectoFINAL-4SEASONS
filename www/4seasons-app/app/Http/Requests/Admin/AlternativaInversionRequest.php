@@ -14,6 +14,15 @@ class AlternativaInversionRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('porcentaje_sensibilidad') === null || $this->input('porcentaje_sensibilidad') === '') {
+            $this->merge([
+                'porcentaje_sensibilidad' => 10.00,
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -28,6 +37,7 @@ class AlternativaInversionRequest extends FormRequest
             'vida_util_anios' => ['required', 'integer', 'min:1', 'max:50'],
             'valor_salvamento' => ['required', 'numeric', 'min:0'],
             'tasa_tmar' => ['required', 'numeric', 'min:0.01', 'max:100'],
+            'porcentaje_sensibilidad' => ['required', 'numeric', 'min:0.01', 'max:100'],
 
             // Campos de auditoría y trazabilidad
             'justificacion_seleccion' => ['nullable', 'string'],
@@ -67,6 +77,9 @@ class AlternativaInversionRequest extends FormRequest
             'valor_salvamento.min' => 'El valor de rescate no puede ser negativo.',
             'tasa_tmar.min' => 'La TMAR debe ser mayor al 0%.',
             'tasa_tmar.max' => 'La TMAR no puede exceder el 100%.',
+            'porcentaje_sensibilidad.numeric' => 'El porcentaje de sensibilidad debe ser un número.',
+            'porcentaje_sensibilidad.min' => 'El porcentaje de sensibilidad debe ser mayor al 0%.',
+            'porcentaje_sensibilidad.max' => 'El porcentaje de sensibilidad no puede exceder el 100%.',
             'varianzas.*.varianza_ingreso_pct.numeric' => 'La varianza porcentual de ingresos debe ser un número.',
             'varianzas.*.varianza_ingreso_pct.min' => 'La varianza de ingresos no puede ser menor a -100%.',
             'varianzas.*.varianza_ingreso_pct.max' => 'La varianza de ingresos no puede exceder 1000%.',

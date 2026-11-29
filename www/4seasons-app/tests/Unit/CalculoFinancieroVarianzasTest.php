@@ -96,25 +96,25 @@ class CalculoFinancieroVarianzasTest extends TestCase
         // Año 2: Ing-Cost = 6000-2500 = 3500; UAI = 3500-3000 = 500;  Imp = 150; FEDI = 3350
         // Año 3: Ing-Cost = 4800-3000 = 1800; UAI = 1800-3000 = -1200; Imp = 0; FEDI = 1800 + 1000 = 2800
         $fedi = $this->service->flujoDespuesDeImpuestos($ingresoBase, $costoBase, $p, $salvamento, $vidaUtil, $isr, $varianzas);
-        $this->assertSame([-10000.0, 4260.0, 3350.0, 2800.0], $fedi);
+        $this->assertEqualsWithDelta([-10000.0, 4260.0, 3350.0, 2800.0], $fedi, 1e-9);
 
         // VPN esperado = -10000 + 4260/1.1 + 3350/1.21 + 2800/1.331 = -1255.00
         $vpn = $this->service->calcularVpn($fedi, $tmar);
         $this->assertSame(-1255.0, $vpn);
 
-        // B/C esperado:
+        // RCB esperado después de impuestos (Ecuación 9.5):
         // VP Beneficios = 6600/1.1 + 6000/1.21 + 4800/1.331 + 1000/1.331 = 15316.3035
-        // VP Costos = 10000 + 1800/1.1 + 2500/1.21 + 3000/1.331 = 15956.4237
-        // B/C = 15316.3035 / 15956.4237 = 0.96
-        $bc = $this->service->calcularBeneficioCosto($p, $ingresoBase, $costoBase, $salvamento, $tmar, $vidaUtil, $varianzas);
-        $this->assertSame(0.96, $bc);
+        // VP Costos + ISR = 10000 + (1800+540)/1.1 + (2500+150)/1.21 + (3000+0)/1.331 = 16571.30
+        // RCB = 15316.3035 / 16571.30 = 0.92
+        $bc = $this->service->calcularBeneficioCosto($p, $ingresoBase, $costoBase, $salvamento, $tmar, $vidaUtil, $varianzas, $isr);
+        $this->assertSame(0.92, $bc);
 
-        // Timeline esperado:
-        $timeline = $this->service->flujosNetosTimeline($ingresoBase, $costoBase, $p, $salvamento, $vidaUtil, $varianzas);
+        // Timeline esperado (FNE después de impuestos idéntico a FEDI):
+        $timeline = $this->service->flujosNetosTimeline($ingresoBase, $costoBase, $p, $salvamento, $vidaUtil, $varianzas, $isr);
         $this->assertCount(4, $timeline);
         $this->assertSame(-10000.0, $timeline[0]['monto']);
-        $this->assertSame(4800.0, $timeline[1]['monto']);
-        $this->assertSame(3500.0, $timeline[2]['monto']);
+        $this->assertSame(4260.0, $timeline[1]['monto']);
+        $this->assertSame(3350.0, $timeline[2]['monto']);
         $this->assertSame(2800.0, $timeline[3]['monto']);
     }
 }
