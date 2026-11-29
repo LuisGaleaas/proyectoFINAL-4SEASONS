@@ -23,6 +23,9 @@
                     <x-icono nombre="flecha-izq" class="size-4" />
                     Inicio
                 </a>
+                <a href="{{ route('reemplazo') }}" class="btn btn-secundario">
+                    Reemplazo y vida económica
+                </a>
                 <a href="{{ url('/admin') }}" class="btn btn-secundario">
                     Panel admin
                     <x-icono nombre="flecha-der" class="size-4" />

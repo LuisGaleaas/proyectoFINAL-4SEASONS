@@ -46,6 +46,13 @@
                         </a>
                     </li>
                     <li>
+                        <a href="{{ route('reemplazo') }}"
+                         @if (request()->routeIs('reemplazo')) aria-current="page" @endif
+                         class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
+                         Reemplazo y vida económica
+                        </a>
+                    </li>
+                    <li>
                         <a href="{{ route('inicio') }}#metodologia"
                            class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul">
                             Metodología

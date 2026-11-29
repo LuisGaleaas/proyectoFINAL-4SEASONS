@@ -284,4 +284,112 @@ class EvaluacionController extends Controller
             'criterio_recomendacion' => $criterioTexto,
         ]);
     }
+
+    /**
+     * Módulo interactivo de Análisis de Retiro / Reemplazo (Defensor vs. Retador) y Vida Económica.
+     */
+    public function reemplazo(): View
+    {
+        $empresa = Empresa::select(['id', 'nombre', 'giro', 'tasa_impuesto'])->first();
+        $alternativas = AlternativaInversion::orderBy('id')->get([
+            'id',
+            'nombre',
+            'descripcion',
+            'inversion_inicial',
+            'costo_operativo_anual',
+            'ingreso_anual',
+            'vida_util_anios',
+            'valor_salvamento',
+            'tasa_tmar',
+        ]);
+
+        // Precargar Defensor (alternativa actual sin inversión / tercerizada si existe, o escenario base de envíos 4Seasons)
+        $altDefensor = $alternativas->first(fn (AlternativaInversion $a) => (float) $a->inversion_inicial <= 0.0);
+        $defensorInicial = $altDefensor
+            ? [
+                'nombre' => $altDefensor->nombre,
+                'modo' => 'DIRECTO',
+                'p' => (float) $altDefensor->inversion_inicial,
+                'vs' => (float) $altDefensor->valor_salvamento,
+                'n' => max(1, (int) $altDefensor->vida_util_anios),
+                'cao' => (float) $altDefensor->costo_operativo_anual,
+                'ingresos' => (float) $altDefensor->ingreso_anual,
+            ]
+            : [
+                'nombre' => 'Servicio tercerizado de envíos (Status quo)',
+                'modo' => 'DIRECTO',
+                'p' => 0.0,
+                'vs' => 0.0,
+                'n' => 5,
+                'cao' => 2640.00,
+                'ingresos' => 0.0,
+            ];
+
+        // Precargar Retador (primera alternativa con inversión > 0, o la primera registrada, o escenario motocicleta propia)
+        $altRetador = $alternativas->first(fn (AlternativaInversion $a) => (float) $a->inversion_inicial > 0.0)
+            ?? $alternativas->first();
+
+        $retadorInicial = $altRetador
+            ? [
+                'alternativa_id' => $altRetador->id,
+                'nombre' => $altRetador->nombre,
+                'p' => (float) $altRetador->inversion_inicial,
+                'vs' => (float) $altRetador->valor_salvamento,
+                'n' => max(1, (int) $altRetador->vida_util_anios),
+                'cao' => (float) $altRetador->costo_operativo_anual,
+                'ingresos' => (float) $altRetador->ingreso_anual,
+                'tmar' => (float) $altRetador->tasa_tmar,
+            ]
+            : [
+                'alternativa_id' => null,
+                'nombre' => 'Adquisición de motocicleta propia (Retador)',
+                'p' => 2200.00,
+                'vs' => 500.00,
+                'n' => 5,
+                'cao' => 1380.00,
+                'ingresos' => 0.0,
+                'tmar' => 12.00,
+            ];
+
+        $tmarInicial = (float) ($retadorInicial['tmar'] ?? 12.00);
+        $comparacionInicial = $this->calculos->evaluarReemplazoDefensorRetador(
+            $defensorInicial,
+            $retadorInicial,
+            $tmarInicial
+        );
+
+        // Construir serie inicial de deterioro para la Calculadora de Vida Económica (k = 1..8)
+        $pVidaInicial = $retadorInicial['p'] > 0.0 ? $retadorInicial['p'] : 2200.00;
+        $caoBaseVida = $retadorInicial['cao'] > 0.0 ? $retadorInicial['cao'] : 650.00;
+        $horizonteVidaN = max(6, min(12, ((int) $retadorInicial['n']) + 3));
+        $proyeccionVidaInicial = [];
+
+        for ($k = 1; $k <= $horizonteVidaN; $k++) {
+            // Caída progresiva del valor comercial (~22% anual) e incremento acelerado de mantenimiento
+            $vsK = round($pVidaInicial * (0.78 ** $k), 2);
+            $caoK = round($caoBaseVida * (1.0 + 0.12 * (($k - 1) ** 1.35)), 2);
+            $proyeccionVidaInicial[$k] = [
+                'anio' => $k,
+                'vs' => $vsK,
+                'cao' => $caoK,
+            ];
+        }
+
+        $vidaEconomicaInicial = $this->calculos->calcularVidaEconomica(
+            $pVidaInicial,
+            $tmarInicial,
+            $proyeccionVidaInicial
+        );
+
+        return view('reemplazo', [
+            'empresa' => $empresa,
+            'alternativas' => $alternativas,
+            'defensor_inicial' => $defensorInicial,
+            'retador_inicial' => $retadorInicial,
+            'comparacion_inicial' => $comparacionInicial,
+            'vida_economica_inicial' => $vidaEconomicaInicial,
+            'horizonte_vida_inicial' => $horizonteVidaN,
+            'cao_base_vida_inicial' => $caoBaseVida,
+        ]);
+    }
 }

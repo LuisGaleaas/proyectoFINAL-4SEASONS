@@ -933,4 +933,182 @@ class CalculoFinancieroService
             'resumen_decision' => $mensajeDecision,
         ];
     }
+
+    /**
+     * A) Cálculo de Vida Económica del Activo (Año óptimo de retiro k*):
+     * Para cada horizonte k = 1..N:
+     *   CR(k) = P_0 * (A/P, i, k) - VS_k * (A/F, i, k)
+     *   CAO_eq(k) = [ Sum_{t=1..k} CAO_t * (P/F, i, t) ] * (A/P, i, k)
+     *   CAUE_k = CR(k) + CAO_eq(k)
+     * Identifica k* donde CAUE_k es mínimo.
+     *
+     * @param array<int, array{anio?: int, vs?: float|string, cao?: float|string}> $proyeccionAnual
+     */
+    public function calcularVidaEconomica(
+        float|string $costoInicial,
+        float|string $tasaTmar,
+        array $proyeccionAnual
+    ): array {
+        $p0 = max(0.0, (float) $costoInicial);
+        $iPct = max(0.0, (float) $tasaTmar);
+        $i = $iPct / 100.0;
+
+        if (empty($proyeccionAnual)) {
+            return [
+                'costo_inicial' => round($p0, 2),
+                'tasa_tmar' => round($iPct, 2),
+                'anio_optimo' => null,
+                'caue_minimo' => 0.0,
+                'filas' => [],
+            ];
+        }
+
+        // Ordenar secuencialmente k = 1..N
+        $ordenada = [];
+        $idx = 1;
+        foreach ($proyeccionAnual as $clave => $item) {
+            $k = isset($item['anio']) ? (int) $item['anio'] : (is_int($clave) && $clave >= 1 ? $clave : $idx);
+            $ordenada[$k] = [
+                'vs' => max(0.0, (float) ($item['vs'] ?? 0.0)),
+                'cao' => max(0.0, (float) ($item['cao'] ?? 0.0)),
+            ];
+            $idx++;
+        }
+        ksort($ordenada);
+
+        $filas = [];
+        $vpCaoAcumulado = 0.0;
+        $sumaCaoSinDescuento = 0.0;
+        $caueMinExacto = INF;
+        $anioOptimo = null;
+        $kCont = 0;
+
+        foreach ($ordenada as $item) {
+            $kCont++;
+            $k = $kCont;
+            $vsK = $item['vs'];
+            $caoK = $item['cao'];
+
+            if ($i === 0.0) {
+                $factorAP = 1.0 / $k;
+                $factorAF = 1.0 / $k;
+                $sumaCaoSinDescuento += $caoK;
+                $crExacto = ($p0 - $vsK) / $k;
+                $caoEqExacto = $sumaCaoSinDescuento / $k;
+            } else {
+                $potencia = (1.0 + $i) ** $k;
+                $denominador = $potencia - 1.0;
+                $factorAP = $denominador > 0.0 ? ($i * $potencia) / $denominador : 0.0;
+                $factorAF = $denominador > 0.0 ? $i / $denominador : 0.0;
+
+                $vpCaoAcumulado += $caoK / $potencia;
+                $crExacto = ($p0 * $factorAP) - ($vsK * $factorAF);
+                $caoEqExacto = $vpCaoAcumulado * $factorAP;
+            }
+
+            $caueExacto = $crExacto + $caoEqExacto;
+
+            if ($caueExacto < ($caueMinExacto - 1e-9)) {
+                $caueMinExacto = $caueExacto;
+                $anioOptimo = $k;
+            }
+
+            $filas[] = [
+                'anio' => $k,
+                'vs' => round($vsK, 2),
+                'cao' => round($caoK, 2),
+                'factor_ap' => round($factorAP, 6),
+                'factor_af' => round($factorAF, 6),
+                'recuperacion_capital' => round($crExacto, 2),
+                'cao_equivalente' => round($caoEqExacto, 2),
+                'caue_exacto' => $caueExacto,
+                'caue' => round($caueExacto, 2),
+                'es_optimo' => false,
+            ];
+        }
+
+        foreach ($filas as &$f) {
+            $f['es_optimo'] = ($anioOptimo !== null && $f['anio'] === $anioOptimo);
+        }
+        unset($f);
+
+        return [
+            'costo_inicial' => round($p0, 2),
+            'tasa_tmar' => round($iPct, 2),
+            'anio_optimo' => $anioOptimo,
+            'caue_minimo' => is_finite($caueMinExacto) ? round($caueMinExacto, 2) : 0.0,
+            'filas' => $filas,
+        ];
+    }
+
+    /**
+     * B) Análisis de Reemplazo: Defensor vs. Retador (Convención VAD vs. VAR):
+     *   VAD = -P_def * (A/P, i, n_def) + VS_def * (A/F, i, n_def) - CAO_def + Ingresos_def
+     *   VAR = -I_ret * (A/P, i, n_ret) + VS_ret * (A/F, i, n_ret) - CAO_ret + Ingresos_ret
+     * Regla de decisión:
+     *   - Si VAR > VAD: REEMPLAZAR AHORA (ahorro/beneficio = VAR - VAD)
+     *   - Si VAD >= VAR: CONSERVAR DEFENSOR (ventaja = VAD - VAR)
+     *
+     * @param array{nombre?: string, p?: float|string, vs?: float|string, n?: int|string, cao?: float|string, ingresos?: float|string} $defensor
+     * @param array{nombre?: string, p?: float|string, vs?: float|string, n?: int|string, cao?: float|string, ingresos?: float|string} $retador
+     */
+    public function evaluarReemplazoDefensorRetador(
+        array $defensor,
+        array $retador,
+        float|string $tasaTmar
+    ): array {
+        $iPct = max(0.0, (float) $tasaTmar);
+
+        $pDef = max(0.0, (float) ($defensor['p'] ?? 0.0));
+        $vsDef = max(0.0, (float) ($defensor['vs'] ?? 0.0));
+        $nDef = max(1, min(50, (int) ($defensor['n'] ?? 5)));
+        $caoDef = max(0.0, (float) ($defensor['cao'] ?? 0.0));
+        $ingDef = max(0.0, (float) ($defensor['ingresos'] ?? 0.0));
+
+        $pRet = max(0.0, (float) ($retador['p'] ?? 0.0));
+        $vsRet = max(0.0, (float) ($retador['vs'] ?? 0.0));
+        $nRet = max(1, min(50, (int) ($retador['n'] ?? 5)));
+        $caoRet = max(0.0, (float) ($retador['cao'] ?? 0.0));
+        $ingRet = max(0.0, (float) ($retador['ingresos'] ?? 0.0));
+
+        $facDef = $this->factoresEquivalencia($iPct, $nDef);
+        $facRet = $this->factoresEquivalencia($iPct, $nRet);
+
+        $vadExacto = (-$pDef * $facDef['ap']) + ($vsDef * $facDef['af']) - $caoDef + $ingDef;
+        $varExacto = (-$pRet * $facRet['ap']) + ($vsRet * $facRet['af']) - $caoRet + $ingRet;
+
+        $reemplazar = $varExacto > ($vadExacto + 1e-9);
+        $diferenciaExacta = $reemplazar ? ($varExacto - $vadExacto) : ($vadExacto - $varExacto);
+        $diferenciaFmt = number_format(round($diferenciaExacta, 2), 2, '.', '');
+
+        if ($reemplazar) {
+            $accion = 'REEMPLAZAR AHORA';
+            $dictamen = "REEMPLAZAR AHORA: El Retador genera un ahorro/beneficio anual equivalente de \${$diferenciaFmt} frente al Defensor.";
+        } else {
+            $accion = 'CONSERVAR DEFENSOR';
+            $dictamen = "CONSERVAR DEFENSOR: Mantener la opción actual resulta más económico por \${$diferenciaFmt} anuales.";
+        }
+
+        return [
+            'tasa_tmar' => round($iPct, 2),
+            'vad_exacto' => $vadExacto,
+            'vad' => round($vadExacto, 2),
+            'var_exacto' => $varExacto,
+            'var' => round($varExacto, 2),
+            'diferencia_anual' => round($diferenciaExacta, 2),
+            'reemplazar' => $reemplazar,
+            'accion' => $accion,
+            'dictamen' => $dictamen,
+            'factores_defensor' => [
+                'n' => $nDef,
+                'ap' => round($facDef['ap'], 6),
+                'af' => round($facDef['af'], 6),
+            ],
+            'factores_retador' => [
+                'n' => $nRet,
+                'ap' => round($facRet['ap'], 6),
+                'af' => round($facRet['af'], 6),
+            ],
+        ];
+    }
 }
