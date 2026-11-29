@@ -11,6 +11,9 @@ use App\Http\Controllers\Admin\PartidaController;
 use App\Http\Controllers\EvaluacionController;
 use Illuminate\Support\Facades\Route;
 
+use App\Http\Controllers\Admin\EstadoFinancieroController;
+use App\Http\Controllers\Admin\ImportacionContableController;
+
 // Rutas públicas (Acceso libre de solo lectura)
 Route::get('/', [EvaluacionController::class, 'inicio'])->name('inicio');
 Route::get('/dashboard', [EvaluacionController::class, 'dashboard'])->name('dashboard');
@@ -23,7 +26,24 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Panel Administrativo protegido
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+
+    // Dentro del grupo admin:
+    Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])
+        ->name('estados-financieros.index');
+
+    Route::get('/estados-financieros/exportar-excel', [EstadoFinancieroController::class, 'exportarExcel'])
+        ->name('estados-financieros.excel');
+
+    Route::get('/estados-financieros/exportar-csv', [EstadoFinancieroController::class, 'exportarCsv'])
+        ->name('estados-financieros.csv');
     
+    Route::get('/importacion-contable', [ImportacionContableController::class, 'index'])->name('importacion.index');
+    Route::post('/importacion-contable/cuentas', [ImportacionContableController::class, 'importarCuentas'])->name('importacion.cuentas');
+    Route::post('/importacion-contable/partidas', [ImportacionContableController::class, 'importarPartidas'])->name('importacion.partidas');
+    Route::get('/importacion-contable/plantilla/{tipo}', [ImportacionContableController::class, 'descargarPlantilla'])->name('importacion.plantilla');
+    Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])
+        ->name('estados-financieros.index');
+
     // Panel principal administrativo
     Route::get('/', [AdminDashboardController::class, 'index'])->name('index');
 

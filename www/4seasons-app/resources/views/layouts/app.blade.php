@@ -22,7 +22,7 @@
             Saltar al contenido
         </a>
 
-        <header>
+        <header class="print:hidden">
             <nav aria-label="Principal"
                  class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-10 gap-y-4 px-4 py-5 sm:px-6 lg:px-8">
                 <a href="{{ route('inicio') }}" class="shrink-0 rounded-marca-sm">
@@ -86,11 +86,19 @@
                                     </a>
                                 </li>
                                 <li>
-                                    <a href="#"
-                                    class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul">
-                                        Estados Financieros
-                                    </a>
-                                </li>
+                                    <a href="{{ route('admin.estados-financieros.index') }}"
+                                    @if (request()->routeIs('admin.estados-financieros.*')) aria-current="page" @endif
+                                    class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
+                                    Estados Financieros
+                                     </a>
+                                 </li>
+                                 <li>
+                                      <a href="{{ route('admin.importacion.index') }}"
+                                       @if (request()->routeIs('admin.importacion.*')) aria-current="page" @endif
+                                       class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
+                                       Importar CSV / Excel
+                                      </a>
+                                    </li>
                             </ul>
                         </details>
                     </li>
@@ -107,7 +115,7 @@
             @yield('content')
         </main>
 
-        <footer class="bg-azul-900 text-azul-100">
+        <footer class="bg-azul-900 text-azul-100 print:hidden">
             <div class="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-8">
                 <div class="lg:col-span-5">
                     <img src="{{ asset('images/marca/4seasons-logo-blanco.svg') }}"
