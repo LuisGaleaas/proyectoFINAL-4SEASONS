@@ -2,28 +2,45 @@
 
 namespace Database\Seeders;
 
+use App\Enums\UserRole;
 use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        User::updateOrCreate(
+            ['email' => 'admin@4seasons.com'],
+            [
+                'name' => 'Administrador Superior',
+                'password' => bcrypt('admin123'),
+                'role' => UserRole::ADMIN,
+            ]
+        );
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-            'password' => bcrypt('admin123')
-        ]);
+        User::updateOrCreate(
+            ['email' => 'contador@4seasons.com'],
+            [
+                'name' => 'Contador 4Seasons',
+                'password' => bcrypt('contable123'),
+                'role' => UserRole::CONTADOR,
+            ]
+        );
 
-        $this->call([
-            CuentaSeeder::class,
-            PartidaSeeder::class,
-        ]);
+        User::updateOrCreate(
+            ['email' => 'economista@4seasons.com'],
+            [
+                'name' => 'Analista Económico 4Seasons',
+                'password' => bcrypt('economia123'),
+                'role' => UserRole::ECONOMISTA,
+            ]
+        );
+
+        // Descomenta estas líneas solo si ejecutas migrate:fresh
+        // $this->call([
+        //     CuentaSeeder::class,
+        //     PartidaSeeder::class,
+        // ]);
     }
 }
