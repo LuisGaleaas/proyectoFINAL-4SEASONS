@@ -55,10 +55,7 @@ class PartidaController extends Controller
 
         return redirect()->route('admin.partidas.index')->with('status', "Partida #{$partida->asiento} registrada correctamente.");
     }
-
-    /**
-     * Detalle de una partida: datos generales y sus movimientos.
-     */
+    
     public function show(Partida $partida): View
     {
         $partida->load(['detalles.cuenta', 'usuario']);
@@ -68,9 +65,6 @@ class PartidaController extends Controller
         ]);
     }
 
-    /**
-     * Formulario para editar una partida con sus movimientos actuales.
-     */
     public function edit(Partida $partida): View
     {
         $partida->load('detalles');
@@ -80,11 +74,6 @@ class PartidaController extends Controller
             'cuentas' => Cuenta::orderBy('codigo')->get(['id', 'codigo', 'cuenta']),
         ]);
     }
-
-    /**
-     * Actualiza los datos de la partida y reemplaza sus movimientos.
-     * Se conserva el usuario que la registró originalmente.
-     */
     public function update(PartidaRequest $request, Partida $partida): RedirectResponse
     {
         DB::transaction(function () use ($request, $partida) {

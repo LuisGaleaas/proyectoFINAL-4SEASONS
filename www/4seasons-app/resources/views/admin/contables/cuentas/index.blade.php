@@ -40,7 +40,7 @@
         @endif
 
         <div class="mt-8 overflow-x-auto rounded-marca border border-linea bg-blanco">
-            <table class="w-full min-w-[48rem] border-collapse text-left text-[15px]">
+            <table class="w-full min-w-[56rem] border-collapse text-left text-[15px]">
                 <thead class="border-b border-linea text-sm text-tinta-suave">
                     <tr>
                         <th scope="col" class="px-5 py-3.5 font-medium">Código</th>
@@ -55,7 +55,9 @@
                     @forelse ($cuentas as $cuenta)
                         <tr class="align-top transition-[background-color] duration-150 hover:bg-neutro/60">
                             <td class="px-5 py-4 tabular-nums text-tinta-suave">{{ $cuenta->codigo }}</td>
-                            <th scope="row" class="px-5 py-4 font-semibold text-azul">{{ $cuenta->cuenta }}</th>
+                            <th scope="row" class="px-5 py-4 font-semibold text-azul">
+                                <a href="{{ route('admin.cuentas.show', $cuenta) }}" class="hover:underline">{{ $cuenta->cuenta }}</a>
+                            </th>
                             <td class="px-5 py-4 text-tinta-suave">
                                 {{ $cuenta->tipocuenta->value }}
                             </td>
@@ -63,17 +65,15 @@
                             <td class="px-5 py-4 text-right tabular-nums">${{ number_format((float) $cuenta->saldo, 2) }}</td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2">
-                                    @if (Route::has('admin.cuentas.edit'))
-                                        <a href="{{ route('admin.cuentas.edit', $cuenta) }}" class="btn btn-secundario btn-chico">
-                                            <x-icono nombre="lapiz" class="size-4" />
-                                            Editar
-                                        </a>
-                                    @else
-                                        <button type="button" disabled title="Disponible próximamente" class="btn btn-secundario btn-chico">
-                                            <x-icono nombre="lapiz" class="size-4" />
-                                            Editar
-                                        </button>
-                                    @endif
+                                    <a href="{{ route('admin.cuentas.show', $cuenta) }}" class="btn btn-secundario btn-chico">
+                                        <x-icono nombre="archivo" class="size-4" />
+                                        Ver cuenta T
+                                    </a>
+
+                                    <a href="{{ route('admin.cuentas.edit', $cuenta) }}" class="btn btn-secundario btn-chico">
+                                        <x-icono nombre="lapiz" class="size-4" />
+                                        Editar
+                                    </a>
 
                                     @if ($cuenta->detalles_count > 0)
                                         <button type="button" disabled
