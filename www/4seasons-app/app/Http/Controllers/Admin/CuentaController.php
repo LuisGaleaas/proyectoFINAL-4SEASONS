@@ -2,20 +2,27 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\TipoCuenta;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CuentaRequest;
 use App\Models\Cuenta;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class CuentaController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $buscar = trim((string) $request->query('buscar', ''));
+        $tipo = TipoCuenta::tryFrom((string) $request->query('tipo', ''));
+
         $cuentas = Cuenta::withCount('detalles')->orderBy('codigo')->get();
 
         return view('admin.contables.cuentas.index', [
             'cuentas' => $cuentas,
+            'buscar' => $buscar,
+            'tipo' => $tipo,
         ]);
     }
 
@@ -50,9 +57,7 @@ class CuentaController extends Controller
         $sumaDebe = round($totalCargos + ($esDeudora ? $saldoInicial : 0), 2);
         $sumaHaber = round($totalAbonos + ($esDeudora ? 0 : $saldoInicial), 2);
 
-        $saldoFinal = $esDeudora
-            ? round($saldoInicial + $totalCargos - $totalAbonos, 2)
-            : round($saldoInicial + $totalAbonos - $totalCargos, 2);
+        $saldoFinal = $esDeudora ? round($saldoInicial + $totalCargos - $totalAbonos, 2) : round($saldoInicial + $totalAbonos - $totalCargos, 2);
 
         return view('admin.contables.cuentas.show', [
             'cuenta' => $cuenta,

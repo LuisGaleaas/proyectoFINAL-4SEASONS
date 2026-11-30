@@ -3,6 +3,19 @@
 @section('title', '4Seasons | Cuentas T')
 
 @section('content')
+    @php
+        $normalizar = fn (string $texto) => \Illuminate\Support\Str::lower(trim(\Illuminate\Support\Str::ascii($texto)));
+
+        $buscarNormalizado = $normalizar($buscar);
+        $hayFiltros = $buscar !== '' || $tipo !== null;
+
+        $coincide = fn ($cuenta) =>
+            ($buscarNormalizado === '' || str_contains($normalizar($cuenta->cuenta), $buscarNormalizado))
+            && (! $tipo || $cuenta->tipocuenta === $tipo);
+
+        $visibles = $cuentas->filter($coincide)->count();
+    @endphp
+
     <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
         <a href="{{ route('admin.index') }}" class="btn btn-fantasma btn-chico -ml-3">
             <x-icono nombre="flecha-izq" class="size-4" />
@@ -39,8 +52,51 @@
             </div>
         @endif
 
-        <div class="mt-8 overflow-x-auto rounded-marca border border-linea bg-blanco">
-            <table class="w-full min-w-[56rem] border-collapse text-left text-[15px]">
+        @if ($cuentas->isNotEmpty())
+            {{-- Filtros: nombre y tipo de cuenta --}}
+            <form method="GET" action="{{ route('admin.cuentas.index') }}" role="search" id="filtros-cuentas"
+                  class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div class="min-w-0 flex-1">
+                    <label for="buscar" class="etiqueta">Buscar por nombre</label>
+                    <input type="search" id="buscar" name="buscar" maxlength="150"
+                           placeholder="Ej. Efectivo, Proveedores, Ventas"
+                           value="{{ $buscar }}"
+                           autocomplete="off"
+                           aria-controls="tabla-cuentas"
+                           class="campo" />
+                </div>
+
+                <div class="sm:w-64">
+                    <label for="tipo" class="etiqueta">Tipo de cuenta</label>
+                    <select id="tipo" name="tipo" aria-controls="tabla-cuentas" class="campo">
+                        <option value="" @selected(! $tipo)>Todos los tipos</option>
+                        @foreach (\App\Enums\TipoCuenta::cases() as $opcion)
+                            <option value="{{ $opcion->value }}" @selected($tipo === $opcion)>{{ $opcion->value }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="flex gap-3">
+                    <button type="submit" id="btn-buscar" class="btn btn-primario">
+                        Buscar
+                    </button>
+
+                    <a href="{{ route('admin.cuentas.index') }}" id="btn-limpiar" class="btn btn-secundario"
+                       @unless ($hayFiltros) hidden @endunless>
+                        <x-icono nombre="cerrar" class="size-4" />
+                        Limpiar
+                    </a>
+                </div>
+            </form>
+
+            <p id="resumen-filtro" role="status" aria-live="polite" class="mt-4 text-sm text-tinta-suave"
+               @unless ($hayFiltros) hidden @endunless>
+                {{ $visibles }} {{ $visibles === 1 ? 'resultado' : 'resultados' }}
+            </p>
+        @endif
+
+        <div class="{{ $cuentas->isNotEmpty() ? 'mt-6' : 'mt-8' }} overflow-x-auto rounded-marca border border-linea bg-blanco">
+            <table id="tabla-cuentas" class="w-full min-w-[56rem] border-collapse text-left text-[15px]">
                 <thead class="border-b border-linea text-sm text-tinta-suave">
                     <tr>
                         <th scope="col" class="px-5 py-3.5 font-medium">Código</th>
@@ -53,7 +109,10 @@
                 </thead>
                 <tbody class="divide-y divide-linea">
                     @forelse ($cuentas as $cuenta)
-                        <tr class="align-top transition-[background-color] duration-150 hover:bg-neutro/60">
+                        <tr class="fila-cuenta align-top transition-[background-color] duration-150 hover:bg-neutro/60"
+                            data-nombre="{{ $normalizar($cuenta->cuenta) }}"
+                            data-tipo="{{ $cuenta->tipocuenta->value }}"
+                            @unless ($coincide($cuenta)) hidden @endunless>
                             <td class="px-5 py-4 tabular-nums text-tinta-suave">{{ $cuenta->codigo }}</td>
                             <th scope="row" class="px-5 py-4 font-semibold text-azul">
                                 <a href="{{ route('admin.cuentas.show', $cuenta) }}" class="hover:underline">{{ $cuenta->cuenta }}</a>
@@ -107,8 +166,94 @@
                             </td>
                         </tr>
                     @endforelse
+
+                    @if ($cuentas->isNotEmpty())
+                        {{-- Se muestra cuando los filtros no dejan ninguna cuenta visible. --}}
+                        <tr id="fila-sin-resultados" @if ($visibles > 0) hidden @endif>
+                            <td colspan="6" class="px-5 py-12 text-center">
+                                <p class="text-tinta-suave">No se encontraron cuentas con los filtros aplicados.</p>
+                                <a href="{{ route('admin.cuentas.index') }}" id="btn-limpiar-vacio" class="btn btn-secundario mt-4">
+                                    <x-icono nombre="cerrar" class="size-4" />
+                                    Limpiar filtros
+                                </a>
+                            </td>
+                        </tr>
+                    @endif
                 </tbody>
             </table>
         </div>
     </div>
+
+    @if ($cuentas->isNotEmpty())
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                const form = document.getElementById("filtros-cuentas");
+                const campoBuscar = document.getElementById("buscar");
+                const campoTipo = document.getElementById("tipo");
+                const btnBuscar = document.getElementById("btn-buscar");
+                const btnLimpiar = document.getElementById("btn-limpiar");
+                const btnLimpiarVacio = document.getElementById("btn-limpiar-vacio");
+                const resumen = document.getElementById("resumen-filtro");
+                const sinResultados = document.getElementById("fila-sin-resultados");
+                const filas = Array.from(document.querySelectorAll("#tabla-cuentas .fila-cuenta"));
+
+                btnBuscar.hidden = true;
+
+                function normalizar(texto) {
+                    return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+                }
+
+                function filtrar() {
+                    const texto = normalizar(campoBuscar.value);
+                    const tipo = campoTipo.value;
+                    let visibles = 0;
+
+                    filas.forEach(function (fila) {
+                        const coincideNombre = texto === "" || fila.dataset.nombre.includes(texto);
+                        const coincideTipo = tipo === "" || fila.dataset.tipo === tipo;
+                        const mostrar = coincideNombre && coincideTipo;
+
+                        fila.hidden = !mostrar;
+                        if (mostrar) visibles++;
+                    });
+
+                    const hayFiltros = texto !== "" || tipo !== "";
+
+                    sinResultados.hidden = visibles > 0;
+                    btnLimpiar.hidden = !hayFiltros;
+                    resumen.hidden = !hayFiltros;
+
+                    let mensaje = visibles + (visibles === 1 ? " resultado" : " resultados");
+                    if (campoBuscar.value.trim() !== "") mensaje += " para «" + campoBuscar.value.trim() + "»";
+                    if (tipo !== "") mensaje += " en " + tipo;
+                    resumen.textContent = mensaje + ".";
+
+                    const url = new URL(window.location.href);
+                    campoBuscar.value.trim() !== "" ? url.searchParams.set("buscar", campoBuscar.value.trim()) : url.searchParams.delete("buscar");
+                    tipo !== "" ? url.searchParams.set("tipo", tipo) : url.searchParams.delete("tipo");
+                    window.history.replaceState(null, "", url);
+                }
+
+                function limpiar(e) {
+                    e.preventDefault();
+                    campoBuscar.value = "";
+                    campoTipo.value = "";
+                    filtrar();
+                    campoBuscar.focus();
+                }
+
+                campoBuscar.addEventListener("input", filtrar);
+                campoTipo.addEventListener("change", filtrar);
+                btnLimpiar.addEventListener("click", limpiar);
+                btnLimpiarVacio.addEventListener("click", limpiar);
+
+                form.addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    filtrar();
+                });
+
+                filtrar();
+            });
+        </script>
+    @endif
 @endsection
