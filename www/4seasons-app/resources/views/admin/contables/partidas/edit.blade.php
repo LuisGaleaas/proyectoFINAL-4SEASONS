@@ -1,24 +1,38 @@
 @extends('layouts.app')
 
-@section('title', '4Seasons | Nueva partida')
+@section('title', '4Seasons | Editar partida #' . $partida->asiento)
 
 @section('content')
     @php
-        $movimientos = old('detalles') ?: [[], []];
+        // Si hubo un error de validación se muestran los datos enviados; si no, los movimientos guardados.
+        $movimientos = old('detalles') ?: $partida->detalles
+            ->sortBy(fn ($d) => (float) $d->cargo > 0 ? 0 : 1)
+            ->map(fn ($d) => [
+                'cuenta_id' => $d->cuenta_id,
+                'cargo' => (float) $d->cargo > 0 ? $d->cargo : '',
+                'abono' => (float) $d->abono > 0 ? $d->abono : '',
+            ])
+            ->values()
+            ->all();
+
+        if (count($movimientos) < 2) {
+            $movimientos = array_pad($movimientos, 2, []);
+        }
+
         $tipoActual = old('tipodocumento', $partida->tipodocumento?->value);
     @endphp
 
     <div class="mx-auto max-w-5xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
-        <a href="{{ route('admin.partidas.index') }}" class="btn btn-fantasma btn-chico -ml-3">
+        <a href="{{ route('admin.partidas.show', $partida) }}" class="btn btn-fantasma btn-chico -ml-3">
             <x-icono nombre="flecha-izq" class="size-4" />
-            Volver a partidas
+            Volver al detalle
         </a>
 
         <h1 class="mt-4 text-3xl leading-tight font-semibold tracking-[-0.02em] text-azul sm:text-4xl">
-            Nueva partida
+            Editar partida #{{ $partida->asiento }}
         </h1>
         <p class="mt-2 text-[15px] text-tinta-suave">
-            Registra un asiento contable. La suma de los cargos debe ser igual a la suma de los abonos.
+            Modifica los datos del asiento contable. La suma de los cargos debe ser igual a la suma de los abonos.
         </p>
 
         @if ($errors->any())
@@ -32,7 +46,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('admin.partidas.update') }}" class="mt-8">
+        <form method="POST" action="{{ route('admin.partidas.update', $partida) }}" class="mt-8">
             @csrf
             @method('PUT')
 
@@ -55,7 +69,7 @@
                            aria-describedby="asiento-ayuda @error('asiento') asiento-error @enderror"
                            @error('asiento') aria-invalid="true" @enderror
                            class="campo tabular-nums" />
-                    <p id="asiento-ayuda" class="ayuda">Se sugiere el siguiente número disponible.</p>
+                    <p id="asiento-ayuda" class="ayuda">Debe ser único entre todas las partidas.</p>
                     @error('asiento') <p id="asiento-error" class="error-campo">{{ $message }}</p> @enderror
                 </div>
 
@@ -101,11 +115,12 @@
                         <h2 id="titulo-movimientos" class="text-xl font-semibold text-azul">Movimientos</h2>
                         <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
                             Cada movimiento lleva una cuenta y un monto en cargo o en abono. Se necesitan al menos dos.
+                            Al guardar, los movimientos de esta tabla reemplazan a los anteriores.
                         </p>
                     </div>
                     <button type="button" id="btn-add-movimiento" class="btn btn-secundario">
                         <x-icono nombre="mas" class="size-5" />
-                        Actualizar movimiento
+                        Agregar movimiento
                     </button>
                 </div>
 
@@ -137,15 +152,15 @@
 
                 <p id="estado-cuadre" role="status" aria-live="polite" class="mt-3 text-sm font-medium text-tinta-suave"></p>
             </section>
-            
+
             <div class="sticky bottom-0 z-10 -mx-4 mt-12 border-t border-linea bg-neutro/95 px-4 py-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                 <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <a href="{{ route('admin.partidas.index') }}" class="btn btn-secundario">
+                    <a href="{{ route('admin.partidas.show', $partida) }}" class="btn btn-secundario">
                         Cancelar
                     </a>
                     <button type="submit" class="btn btn-primario px-6">
                         <x-icono nombre="check" class="size-5" />
-                        Guardar partida
+                        Guardar cambios
                     </button>
                 </div>
             </div>
@@ -202,7 +217,7 @@
             tbody.addEventListener("input", function (e) {
                 const tipo = e.target.dataset.monto;
                 if (!tipo) return;
-                
+
                 if (e.target.value !== "" && parseFloat(e.target.value) > 0) {
                     const otro = e.target.closest("tr").querySelector(`[data-monto=${tipo === "cargo" ? "abono" : "cargo"}]`);
                     otro.value = "";
