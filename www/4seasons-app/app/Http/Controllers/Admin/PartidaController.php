@@ -31,7 +31,7 @@ class PartidaController extends Controller
             return redirect()->route('admin.cuentas.create')->with('status', 'Primero registra al menos una cuenta antes de crear partidas.');
         }
 
-        return view('admin.contables.partidas.form', [
+        return view('admin.contables.partidas.create', [
             'partida' => new Partida([
                 'fecha' => now()->toDateString(),
                 'asiento' => (int) Partida::max('asiento') + 1,
