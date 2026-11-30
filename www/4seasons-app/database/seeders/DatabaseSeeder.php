@@ -37,10 +37,11 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // Descomenta estas líneas solo si ejecutas migrate:fresh
-        // $this->call([
-        //     CuentaSeeder::class,
-        //     PartidaSeeder::class,
-        // ]);
+        //Descomenta estas líneas solo si ejecutas migrate:fresh
+        /*
+        $this->call([
+            CuentaSeeder::class,
+            PartidaSeeder::class,
+        ]);*/
     }
 }

@@ -17,13 +17,8 @@ class PartidaRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $detalles = collect($this->input('detalles', []))
-            ->filter(fn ($fila) => is_array($fila))
-            ->reject(fn ($fila) => blank($fila['cuenta_id'] ?? null)
-                && blank($fila['cargo'] ?? null)
-                && blank($fila['abono'] ?? null))
-            ->values()
-            ->all();
+        $detalles = collect($this->input('detalles', []))->filter(fn ($fila) => is_array($fila))->reject(
+            fn ($fila) => blank($fila['cuenta_id'] ?? null)&& blank($fila['cargo'] ?? null)&& blank($fila['abono'] ?? null))->values()->all();
 
         $this->merge(['detalles' => $detalles]);
     }
@@ -32,11 +27,10 @@ class PartidaRequest extends FormRequest
     {
         return [
             'fecha' => ['required', 'date'],
-            'asiento' => ['required', 'integer', 'min:1', Rule::unique('partidas', 'asiento')],
+            'asiento' => ['required', 'integer', 'min:1', Rule::unique('partidas', 'asiento')->ignore($this->route('partida'))],
             'concepto' => ['required', 'string', 'max:255'],
             'tipodocumento' => ['required', Rule::enum(TipoDocumento::class)],
             'numerodocumento' => ['required', 'string', 'max:100'],
-
             'detalles' => ['required', 'array', 'min:2'],
             'detalles.*.cuenta_id' => ['required', 'integer', 'exists:cuentas,id'],
             'detalles.*.cargo' => ['nullable', 'numeric', 'min:0'],
@@ -56,7 +50,7 @@ class PartidaRequest extends FormRequest
                 $totalAbono = 0;
 
                 foreach ($this->input('detalles', []) as $i => $fila) {
-                    
+
                     $cargo = (int) round((float) ($fila['cargo'] ?? 0) * 100);
                     $abono = (int) round((float) ($fila['abono'] ?? 0) * 100);
 

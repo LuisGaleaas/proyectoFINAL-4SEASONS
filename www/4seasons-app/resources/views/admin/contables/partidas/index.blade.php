@@ -38,7 +38,9 @@
                     <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 border-b border-linea px-5 py-4">
                         <div class="min-w-0">
                             <h2 id="partida-{{ $partida->id }}" class="text-lg font-semibold text-azul">
-                                Partida #{{ $partida->asiento }}
+                                <a href="{{ route('admin.partidas.show', $partida) }}" class="hover:underline">
+                                    Partida #{{ $partida->asiento }}
+                                </a>
                                 <span class="ml-2 text-[15px] font-normal text-tinta-suave tabular-nums">{{ $partida->fecha->format('d/m/Y') }}</span>
                             </h2>
                             <p class="mt-1 text-[15px] leading-relaxed text-azul">{{ $partida->concepto }}</p>
@@ -50,15 +52,27 @@
                             </p>
                         </div>
 
-                        <form method="POST" action="{{ route('admin.partidas.destroy', $partida) }}"
-                              onsubmit="return confirm('¿Eliminar la partida #{{ $partida->asiento }} y todos sus movimientos? Esta acción no se puede deshacer.');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-peligro btn-chico">
-                                <x-icono nombre="basura" class="size-4" />
-                                Eliminar
-                            </button>
-                        </form>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('admin.partidas.show', $partida) }}" class="btn btn-secundario btn-chico">
+                                <x-icono nombre="archivo" class="size-4" />
+                                Ver detalle
+                            </a>
+
+                            <a href="{{ route('admin.partidas.edit', $partida) }}" class="btn btn-secundario btn-chico">
+                                <x-icono nombre="lapiz" class="size-4" />
+                                Editar
+                            </a>
+
+                            <form method="POST" action="{{ route('admin.partidas.destroy', $partida) }}"
+                                  onsubmit="return confirm('¿Eliminar la partida #{{ $partida->asiento }} y todos sus movimientos? Esta acción no se puede deshacer.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-peligro btn-chico">
+                                    <x-icono nombre="basura" class="size-4" />
+                                    Eliminar
+                                </button>
+                            </form>
+                        </div>
                     </header>
 
                     <div class="overflow-x-auto">
