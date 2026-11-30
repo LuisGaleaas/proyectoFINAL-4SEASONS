@@ -13,7 +13,7 @@ class AuthController extends Controller
     public function showLoginForm(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('admin.index');
+            return redirect()->route('inicio');
         }
 
         return view('admin.login');
@@ -29,7 +29,7 @@ class AuthController extends Controller
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('admin.index'));
+            return redirect()->route('inicio');
         }
 
         return back()->withErrors([
@@ -43,6 +43,6 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('inicio');
+        return redirect()->route('login');
     }
 }

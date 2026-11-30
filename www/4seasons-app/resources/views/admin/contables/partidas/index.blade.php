@@ -3,11 +3,22 @@
 @section('title', '4Seasons | Registro de partidas')
 
 @section('content')
+    @php
+        $puedeEditar = auth()->check() && in_array(auth()->user()->role->value, ['admin', 'contador']);
+    @endphp
+
     <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
-        <a href="{{ route('admin.index') }}" class="btn btn-fantasma btn-chico -ml-3">
-            <x-icono nombre="flecha-izq" class="size-4" />
-            Volver al panel
-        </a>
+        @if ($puedeEditar)
+            <a href="{{ route('admin.index') }}" class="btn btn-fantasma btn-chico -ml-3">
+                <x-icono nombre="flecha-izq" class="size-4" />
+                Volver al panel
+            </a>
+        @else
+            <a href="{{ route('inicio') }}" class="btn btn-fantasma btn-chico -ml-3">
+                <x-icono nombre="flecha-izq" class="size-4" />
+                Volver al inicio
+            </a>
+        @endif
 
         <div class="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-linea pb-8">
             <div class="min-w-0 max-w-2xl">
@@ -19,10 +30,12 @@
                 </p>
             </div>
 
-            <a href="{{ route('admin.partidas.create') }}" class="btn btn-primario">
-                <x-icono nombre="mas" class="size-5" />
-                Nueva partida
-            </a>
+            @if ($puedeEditar)
+                <a href="{{ route('admin.partidas.create') }}" class="btn btn-primario">
+                    <x-icono nombre="mas" class="size-5" />
+                    Nueva partida
+                </a>
+            @endif
         </div>
 
         @if (session('status'))
@@ -34,11 +47,15 @@
 
         <div class="mt-8 space-y-6">
             @forelse ($partidas as $partida)
+                @php
+                    $rutaDetalle = $puedeEditar ? route('admin.partidas.show', $partida) : route('public.partidas.show', $partida);
+                @endphp
+
                 <article aria-labelledby="partida-{{ $partida->id }}" class="overflow-hidden rounded-marca border border-linea bg-blanco">
                     <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 border-b border-linea px-5 py-4">
                         <div class="min-w-0">
                             <h2 id="partida-{{ $partida->id }}" class="text-lg font-semibold text-azul">
-                                <a href="{{ route('admin.partidas.show', $partida) }}" class="hover:underline">
+                                <a href="{{ $rutaDetalle }}" class="hover:underline">
                                     Partida #{{ $partida->asiento }}
                                 </a>
                                 <span class="ml-2 text-[15px] font-normal text-tinta-suave tabular-nums">{{ $partida->fecha->format('d/m/Y') }}</span>
@@ -53,25 +70,27 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            <a href="{{ route('admin.partidas.show', $partida) }}" class="btn btn-secundario btn-chico">
+                            <a href="{{ $rutaDetalle }}" class="btn btn-secundario btn-chico">
                                 <x-icono nombre="archivo" class="size-4" />
                                 Ver detalle
                             </a>
 
-                            <a href="{{ route('admin.partidas.edit', $partida) }}" class="btn btn-secundario btn-chico">
-                                <x-icono nombre="lapiz" class="size-4" />
-                                Editar
-                            </a>
+                            @if ($puedeEditar)
+                                <a href="{{ route('admin.partidas.edit', $partida) }}" class="btn btn-secundario btn-chico">
+                                    <x-icono nombre="lapiz" class="size-4" />
+                                    Editar
+                                </a>
 
-                            <form method="POST" action="{{ route('admin.partidas.destroy', $partida) }}"
-                                  onsubmit="return confirm('¿Eliminar la partida #{{ $partida->asiento }} y todos sus movimientos? Esta acción no se puede deshacer.');">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-peligro btn-chico">
-                                    <x-icono nombre="basura" class="size-4" />
-                                    Eliminar
-                                </button>
-                            </form>
+                                <form method="POST" action="{{ route('admin.partidas.destroy', $partida) }}"
+                                      onsubmit="return confirm('¿Eliminar la partida #{{ $partida->asiento }} y todos sus movimientos? Esta acción no se puede deshacer.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-peligro btn-chico">
+                                        <x-icono nombre="basura" class="size-4" />
+                                        Eliminar
+                                    </button>
+                                </form>
+                            @endif
                         </div>
                     </header>
 
@@ -122,10 +141,12 @@
             @empty
                 <div class="rounded-marca border border-dashed border-azul/30 px-5 py-12 text-center">
                     <p class="text-tinta-suave">No hay partidas registradas todavía.</p>
-                    <a href="{{ route('admin.partidas.create') }}" class="btn btn-secundario mt-4">
-                        <x-icono nombre="mas" class="size-4" />
-                        Nueva partida
-                    </a>
+                    @if ($puedeEditar)
+                        <a href="{{ route('admin.partidas.create') }}" class="btn btn-secundario mt-4">
+                            <x-icono nombre="mas" class="size-4" />
+                            Nueva partida
+                        </a>
+                    @endif
                 </div>
             @endforelse
         </div>

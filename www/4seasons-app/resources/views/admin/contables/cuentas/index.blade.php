@@ -14,13 +14,23 @@
             && (! $tipo || $cuenta->tipocuenta === $tipo);
 
         $visibles = $cuentas->filter($coincide)->count();
+
+        $puedeEditar = auth()->check() && in_array(auth()->user()->role->value, ['admin', 'contador']);
+        $rutaIndice = $puedeEditar ? route('admin.cuentas.index') : route('public.cuentas.index');
     @endphp
 
     <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
-        <a href="{{ route('admin.index') }}" class="btn btn-fantasma btn-chico -ml-3">
-            <x-icono nombre="flecha-izq" class="size-4" />
-            Volver al panel
-        </a>
+        @if ($puedeEditar)
+            <a href="{{ route('admin.index') }}" class="btn btn-fantasma btn-chico -ml-3">
+                <x-icono nombre="flecha-izq" class="size-4" />
+                Volver al panel
+            </a>
+        @else
+            <a href="{{ route('inicio') }}" class="btn btn-fantasma btn-chico -ml-3">
+                <x-icono nombre="flecha-izq" class="size-4" />
+                Volver al inicio
+            </a>
+        @endif
 
         <div class="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-linea pb-8">
             <div class="min-w-0 max-w-2xl">
@@ -32,10 +42,12 @@
                 </p>
             </div>
 
-            <a href="{{ route('admin.cuentas.create') }}" class="btn btn-primario">
-                <x-icono nombre="mas" class="size-5" />
-                Nueva cuenta
-            </a>
+            @if ($puedeEditar)
+                <a href="{{ route('admin.cuentas.create') }}" class="btn btn-primario">
+                    <x-icono nombre="mas" class="size-5" />
+                    Nueva cuenta
+                </a>
+            @endif
         </div>
 
         @if (session('status'))
@@ -54,7 +66,7 @@
 
         @if ($cuentas->isNotEmpty())
             {{-- Filtros: nombre y tipo de cuenta --}}
-            <form method="GET" action="{{ route('admin.cuentas.index') }}" role="search" id="filtros-cuentas"
+            <form method="GET" action="{{ $rutaIndice }}" role="search" id="filtros-cuentas"
                   class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div class="min-w-0 flex-1">
                     <label for="buscar" class="etiqueta">Buscar por nombre</label>
@@ -81,7 +93,7 @@
                         Buscar
                     </button>
 
-                    <a href="{{ route('admin.cuentas.index') }}" id="btn-limpiar" class="btn btn-secundario"
+                    <a href="{{ $rutaIndice }}" id="btn-limpiar" class="btn btn-secundario"
                        @unless ($hayFiltros) hidden @endunless>
                         <x-icono nombre="cerrar" class="size-4" />
                         Limpiar
@@ -109,13 +121,16 @@
                 </thead>
                 <tbody class="divide-y divide-linea">
                     @forelse ($cuentas as $cuenta)
+                        @php
+                            $rutaDetalle = $puedeEditar ? route('admin.cuentas.show', $cuenta) : route('public.cuentas.show', $cuenta);
+                        @endphp
                         <tr class="fila-cuenta align-top transition-[background-color] duration-150 hover:bg-neutro/60"
                             data-nombre="{{ $normalizar($cuenta->cuenta) }}"
                             data-tipo="{{ $cuenta->tipocuenta->value }}"
                             @unless ($coincide($cuenta)) hidden @endunless>
                             <td class="px-5 py-4 tabular-nums text-tinta-suave">{{ $cuenta->codigo }}</td>
                             <th scope="row" class="px-5 py-4 font-semibold text-azul">
-                                <a href="{{ route('admin.cuentas.show', $cuenta) }}" class="hover:underline">{{ $cuenta->cuenta }}</a>
+                                <a href="{{ $rutaDetalle }}" class="hover:underline">{{ $cuenta->cuenta }}</a>
                             </th>
                             <td class="px-5 py-4 text-tinta-suave">
                                 {{ $cuenta->tipocuenta->value }}
@@ -124,33 +139,35 @@
                             <td class="px-5 py-4 text-right tabular-nums">${{ number_format((float) $cuenta->saldo, 2) }}</td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2">
-                                    <a href="{{ route('admin.cuentas.show', $cuenta) }}" class="btn btn-secundario btn-chico">
+                                    <a href="{{ $rutaDetalle }}" class="btn btn-secundario btn-chico">
                                         <x-icono nombre="archivo" class="size-4" />
                                         Ver cuenta T
                                     </a>
 
-                                    <a href="{{ route('admin.cuentas.edit', $cuenta) }}" class="btn btn-secundario btn-chico">
-                                        <x-icono nombre="lapiz" class="size-4" />
-                                        Editar
-                                    </a>
+                                    @if ($puedeEditar)
+                                        <a href="{{ route('admin.cuentas.edit', $cuenta) }}" class="btn btn-secundario btn-chico">
+                                            <x-icono nombre="lapiz" class="size-4" />
+                                            Editar
+                                        </a>
 
-                                    @if ($cuenta->detalles_count > 0)
-                                        <button type="button" disabled
-                                                title="Tiene {{ $cuenta->detalles_count }} movimientos en partidas"
-                                                class="btn btn-peligro btn-chico">
-                                            <x-icono nombre="basura" class="size-4" />
-                                            Eliminar
-                                        </button>
-                                    @else
-                                        <form method="POST" action="{{ route('admin.cuentas.destroy', $cuenta) }}"
-                                              onsubmit="return confirm('¿Eliminar la cuenta {{ $cuenta->codigo }}? Esta acción no se puede deshacer.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-peligro btn-chico">
+                                        @if ($cuenta->detalles_count > 0)
+                                            <button type="button" disabled
+                                                    title="Tiene {{ $cuenta->detalles_count }} movimientos en partidas"
+                                                    class="btn btn-peligro btn-chico">
                                                 <x-icono nombre="basura" class="size-4" />
                                                 Eliminar
                                             </button>
-                                        </form>
+                                        @else
+                                            <form method="POST" action="{{ route('admin.cuentas.destroy', $cuenta) }}"
+                                                  onsubmit="return confirm('¿Eliminar la cuenta {{ $cuenta->codigo }}? Esta acción no se puede deshacer.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-peligro btn-chico">
+                                                    <x-icono nombre="basura" class="size-4" />
+                                                    Eliminar
+                                                </button>
+                                            </form>
+                                        @endif
                                     @endif
                                 </div>
                             </td>
@@ -159,10 +176,12 @@
                         <tr>
                             <td colspan="6" class="px-5 py-12 text-center">
                                 <p class="text-tinta-suave">No hay cuentas registradas todavía.</p>
-                                <a href="{{ route('admin.cuentas.create') }}" class="btn btn-secundario mt-4">
-                                    <x-icono nombre="mas" class="size-4" />
-                                    Nueva cuenta
-                                </a>
+                                @if ($puedeEditar)
+                                    <a href="{{ route('admin.cuentas.create') }}" class="btn btn-secundario mt-4">
+                                        <x-icono nombre="mas" class="size-4" />
+                                        Nueva cuenta
+                                    </a>
+                                @endif
                             </td>
                         </tr>
                     @endforelse
@@ -172,7 +191,7 @@
                         <tr id="fila-sin-resultados" @if ($visibles > 0) hidden @endif>
                             <td colspan="6" class="px-5 py-12 text-center">
                                 <p class="text-tinta-suave">No se encontraron cuentas con los filtros aplicados.</p>
-                                <a href="{{ route('admin.cuentas.index') }}" id="btn-limpiar-vacio" class="btn btn-secundario mt-4">
+                                <a href="{{ $rutaIndice }}" id="btn-limpiar-vacio" class="btn btn-secundario mt-4">
                                     <x-icono nombre="cerrar" class="size-4" />
                                     Limpiar filtros
                                 </a>
@@ -200,7 +219,7 @@
                 btnBuscar.hidden = true;
 
                 function normalizar(texto) {
-                    return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+                    return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
                 }
 
                 function filtrar() {

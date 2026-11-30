@@ -22,6 +22,13 @@
             Saltar al contenido
         </a>
 
+        @php
+            $rol = auth()->check() ? auth()->user()->role->value : null;
+            $esPublicoOAdmin = is_null($rol) || $rol === 'admin';
+            $verEvaluacion = $esPublicoOAdmin || $rol === 'economista';
+            $verContabilidad = $esPublicoOAdmin || $rol === 'contador';
+        @endphp
+
         <header class="print:hidden">
             <nav aria-label="Principal"
                  class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-10 gap-y-4 px-4 py-5 sm:px-6 lg:px-8">
@@ -31,83 +38,114 @@
                 </a>
 
                 <ul class="order-3 flex w-full gap-5 text-[15px] whitespace-nowrap sm:gap-7 sm:order-none sm:mr-auto sm:w-auto">
-                    <li>
-                        <a href="{{ route('inicio') }}"
-                           @if (request()->routeIs('inicio')) aria-current="page" @endif
-                           class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
-                            Inicio
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ route('dashboard') }}"
-                         @if (request()->routeIs('dashboard')) aria-current="page" @endif
-                         class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
-                         Tablero de evaluación
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ route('reemplazo') }}"
-                         @if (request()->routeIs('reemplazo')) aria-current="page" @endif
-                         class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
-                         Reemplazo y vida económica
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ route('inicio') }}#metodologia"
-                           class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul">
-                            Metodología
-                        </a>
-                    </li>
-                    <li>
-                        <details data-menu class="group relative">
-                            <summary class="-my-1 flex cursor-pointer list-none items-center gap-1.5 rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul group-open:text-azul [&::-webkit-details-marker]:hidden">
-                                Contabilidad
-                                <svg class="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
-                                    aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                    fill="none" viewBox="0 0 24 24">
-                                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-                                        stroke-width="2" d="m19 9-7 7-7-7"/>
-                                </svg>
-                            </summary>
+                    @if ($esPublicoOAdmin)
+                        <li>
+                            <a href="{{ route('inicio') }}"
+                               @if (request()->routeIs('inicio')) aria-current="page" @endif
+                               class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
+                                Inicio
+                            </a>
+                        </li>
+                    @endif
 
-                            <ul class="absolute top-full left-0 z-20 mt-2 w-56 rounded-marca-sm border border-linea bg-blanco p-2 text-[15px] shadow-lg shadow-azul/10">
-                                <li>
-                                    <a href="{{ route('admin.partidas.index') }}"
-                                    @if (request()->routeIs('admin.partidas.*')) aria-current="page" @endif
-                                    class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
-                                        Registro de partidas
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{{ route('admin.cuentas.index') }}"
-                                    @if (request()->routeIs('admin.cuentas.*')) aria-current="page" @endif
-                                    class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
-                                        Cuentas T
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{{ route('admin.estados-financieros.index') }}"
-                                    @if (request()->routeIs('admin.estados-financieros.*')) aria-current="page" @endif
-                                    class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
-                                    Estados Financieros
-                                     </a>
-                                 </li>
-                                 <li>
-                                      <a href="{{ route('admin.importacion.index') }}"
-                                       @if (request()->routeIs('admin.importacion.*')) aria-current="page" @endif
-                                       class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
-                                       Importar CSV / Excel
-                                      </a>
+                    @if ($verEvaluacion)
+                        <li>
+                            <a href="{{ route('dashboard') }}"
+                             @if (request()->routeIs('dashboard')) aria-current="page" @endif
+                             class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
+                             Tablero de evaluación
+                            </a>
+                        </li>
+                    @endif
+
+                    @if ($esPublicoOAdmin)
+                        <li>
+                            <a href="{{ route('reemplazo') }}"
+                             @if (request()->routeIs('reemplazo')) aria-current="page" @endif
+                             class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
+                             Reemplazo y vida económica
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('inicio') }}#metodologia"
+                               class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul">
+                                Metodología
+                            </a>
+                        </li>
+                    @endif
+
+                    @if ($verContabilidad)
+                        <li>
+                            <details data-menu class="group relative" @if ($rol === 'contador') open @endif>
+                                <summary class="-my-1 flex cursor-pointer list-none items-center gap-1.5 rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul group-open:text-azul [&::-webkit-details-marker]:hidden">
+                                    Contabilidad
+                                    <svg class="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
+                                        aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                                        fill="none" viewBox="0 0 24 24">
+                                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                                            stroke-width="2" d="m19 9-7 7-7-7"/>
+                                    </svg>
+                                </summary>
+
+                                <ul class="absolute top-full left-0 z-20 mt-2 w-56 rounded-marca-sm border border-linea bg-blanco p-2 text-[15px] shadow-lg shadow-azul/10">
+                                    <li>
+                                        <a href="{{ route('public.partidas.index') }}"
+                                        @if (request()->routeIs('public.partidas.*', 'admin.partidas.*')) aria-current="page" @endif
+                                        class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
+                                            Registro de partidas
+                                        </a>
                                     </li>
-                            </ul>
-                        </details>
-                    </li>
+                                    <li>
+                                        <a href="{{ route('public.cuentas.index') }}"
+                                        @if (request()->routeIs('public.cuentas.*', 'admin.cuentas.*')) aria-current="page" @endif
+                                        class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
+                                            Cuentas T
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ route('public.estados-financieros.index') }}"
+                                        @if (request()->routeIs('public.estados-financieros.*', 'admin.estados-financieros.*')) aria-current="page" @endif
+                                        class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
+                                            Estados Financieros
+                                        </a>
+                                    </li>
+                                    @auth
+                                        @if (in_array($rol, ['admin', 'contador']))
+                                            <li>
+                                                <a href="{{ route('admin.importacion.index') }}"
+                                                @if (request()->routeIs('admin.importacion.*')) aria-current="page" @endif
+                                                class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
+                                                    Importar CSV / Excel
+                                                </a>
+                                            </li>
+                                        @endif
+                                    @endauth
+                                </ul>
+                            </details>
+                        </li>
+                    @endif
                 </ul>
 
-                <a href="{{ url('/admin') }}"
-                   class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
-                    Acceso administrativo
-                </a>
+                <div class="flex items-center gap-3">
+                    <a href="{{ url('/admin') }}"
+                       class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
+                        @auth
+                            Panel ({{ ucfirst($rol) }})
+                        @else
+                            Acceso administrativo
+                        @endauth
+                    </a>
+
+                    @auth
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit"
+                                    class="inline-flex min-h-11 items-center rounded-marca-sm bg-azul px-4 text-[15px] font-medium text-blanco transition-colors duration-200 hover:bg-azul-900">
+                                Cerrar sesión
+                            </button>
+                        </form>
+                    @endauth
+                </div>
             </nav>
         </header>
 
@@ -139,5 +177,13 @@
                 </div>
             </div>
         </footer>
+
+        <script>
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted || (window.performance && window.performance.navigation.type === 2)) {
+                    window.location.reload();
+                }
+            });
+        </script>
     </body>
 </html>
