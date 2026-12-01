@@ -11,11 +11,6 @@ use Illuminate\Support\Collection;
 
 class EstadosFinancierosService
 {
-    /**
-     * Genera los 4 Estados Financieros básicos para el rango [fechaInicio, fechaCorte].
-     * - Resultados, Patrimonio y Flujos evalúan los movimientos del período [fechaInicio, fechaCorte].
-     * - Balance General muestra la posición acumulada al cierre de fechaCorte.
-     */
     public function generar(?string $fechaInicio = null, ?string $fechaCorte = null, float $tasaIsr = 30.0): array
     {
         $fechaFin = $fechaCorte
@@ -32,7 +27,7 @@ class EstadosFinancierosService
 
         $cuentas = Cuenta::orderBy('codigo')->get();
 
-        // 1. Movimientos ANTERIORES a fechaInicio (para determinar saldos de apertura del período)
+        //Movimientos ANTERIORES a fechaInicio (para determinar saldos de apertura del período)
         $movAnteriores = DetallePartida::query()
             ->selectRaw('cuenta_id, COALESCE(SUM(cargo), 0) as total_cargos, COALESCE(SUM(abono), 0) as total_abonos')
             ->whereHas('partida', fn ($q) => $q->whereDate('fecha', '<', $fechaIni))
@@ -40,7 +35,7 @@ class EstadosFinancierosService
             ->get()
             ->keyBy('cuenta_id');
 
-        // 2. Movimientos DENTRO del período [fechaInicio, fechaFin]
+        //Movimientos DENTRO del período [fechaInicio, fechaFin]
         $movPeriodo = DetallePartida::query()
             ->selectRaw('cuenta_id, COALESCE(SUM(cargo), 0) as total_cargos, COALESCE(SUM(abono), 0) as total_abonos')
             ->whereHas('partida', fn ($q) => $q->whereBetween('fecha', [$fechaIni, $fechaFin]))
@@ -78,7 +73,19 @@ class EstadosFinancierosService
                 ? $cuenta->tipocuenta
                 : TipoCuenta::from((string) $cuenta->tipocuenta);
 
-            $esReguladora = str_ends_with(strtoupper($cuenta->codigo), 'R');
+            // Reguladora: código con sufijo R, o cuenta de activo con saldo acreedor (depreciación/amortización acumulada)
+            $esActivo = in_array($tipoEnum, [TipoCuenta::ActivoCorriente, TipoCuenta::ActivoNoCorriente], true);
+            $esReguladora = str_ends_with(strtoupper($cuenta->codigo), 'R') || ($esActivo && ! $esDeudor);
+
+            // Reguladoras de resultados (rebajas, devoluciones y descuentos) restan en su grupo:
+            // Ventas es de naturaleza acreedora; Costos y Gastos son deudoras.
+            $resta = ($tipoEnum === TipoCuenta::Ventas && $esDeudor)
+                || (in_array($tipoEnum, [TipoCuenta::Costos, TipoCuenta::Gastos], true) && ! $esDeudor);
+            if ($resta) {
+                $saldoApertura = -$saldoApertura;
+                $movimientoNetoPeriodo = -$movimientoNetoPeriodo;
+                $saldoCierre = -$saldoCierre;
+            }
 
             return [
                 'id' => $cuenta->id,
@@ -92,13 +99,17 @@ class EstadosFinancierosService
                 'abonos_periodo' => round($abonosPer, 2),
                 'movimiento_periodo' => $movimientoNetoPeriodo,
                 'saldo_final' => $saldoCierre,
+                'con_actividad' => abs($saldoApertura) + $cargosPer + $abonosPer > 0.004,
             ];
         });
 
+        // El catálogo trae cuentas sin saldo ni movimientos; no se muestran en los estados
+        $conActividad = fn (Collection $grupo): Collection => $grupo->where('con_actividad', true)->values();
+
         //ESTADO DE RESULTADOS INTEGRAL (Movimientos del período [fechaIni, fechaFin])
-        $ventas = $saldosCuentas->where('tipocuenta', TipoCuenta::Ventas->value)->values();
-        $costos = $saldosCuentas->where('tipocuenta', TipoCuenta::Costos->value)->values();
-        $gastos = $saldosCuentas->where('tipocuenta', TipoCuenta::Gastos->value)->values();
+        $ventas = $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::Ventas->value));
+        $costos = $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::Costos->value));
+        $gastos = $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::Gastos->value));
 
         $totalVentas = round($ventas->sum('movimiento_periodo'), 2);
         $totalCostos = round($costos->sum('movimiento_periodo'), 2);
@@ -123,19 +134,17 @@ class EstadosFinancierosService
         // =========================================================================
         // 2. ESTADO DE CAMBIOS EN EL PATRIMONIO
         // =========================================================================
-        $cuentasPatrimonio = $saldosCuentas->where('tipocuenta', TipoCuenta::Patrimonio->value)->values();
+        $cuentasPatrimonio = $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::Patrimonio->value));
         $capitalApertura = round($cuentasPatrimonio->sum('saldo_apertura'), 2);
         $aportesPeriodo = round($cuentasPatrimonio->sum('movimiento_periodo'), 2);
         $patrimonioFinal = round($capitalApertura + $resultadosAcumuladosAnteriores + $aportesPeriodo + $resultadoPeriodo, 2);
 
-        // =========================================================================
-        // 3. ESTADO DE SITUACIÓN FINANCIERA (BALANCE GENERAL AL CIERRE fechaFin)
-        // =========================================================================
+        //ESTADO DE SITUACIÓN FINANCIERA (BALANCE GENERAL AL CIERRE fechaFin)
         $activosCorrientes = $this->formatearGrupoBalance(
-            $saldosCuentas->where('tipocuenta', TipoCuenta::ActivoCorriente->value)
+            $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::ActivoCorriente->value))
         );
         $activosNoCorrientes = $this->formatearGrupoBalance(
-            $saldosCuentas->where('tipocuenta', TipoCuenta::ActivoNoCorriente->value)
+            $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::ActivoNoCorriente->value))
         );
 
         $totalActivoCorriente = round($activosCorrientes->sum('monto_balance'), 2);
@@ -143,11 +152,32 @@ class EstadosFinancierosService
         $totalActivo = round($totalActivoCorriente + $totalActivoNoCorriente, 2);
 
         $pasivosCorrientes = $this->formatearGrupoBalance(
-            $saldosCuentas->where('tipocuenta', TipoCuenta::PasivoCorriente->value)
+            $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::PasivoCorriente->value))
         );
         $pasivosNoCorrientes = $this->formatearGrupoBalance(
-            $saldosCuentas->where('tipocuenta', TipoCuenta::PasivoNoCorriente->value)
+            $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::PasivoNoCorriente->value))
         );
+
+        //Calculo de ISR
+        $isrRegistrado = (float) ($saldosCuentas->firstWhere('codigo', '2108')['saldo_final'] ?? 0);
+        $isrPorPagar = round(max(0, $impuestoRenta + $isrAnt - $isrRegistrado), 2);
+        if ($isrPorPagar > 0) {
+            $pasivosCorrientes->push([
+                'id' => null,
+                'codigo' => '2108-E',
+                'cuenta' => 'Impuesto sobre la Renta por pagar (estimado)',
+                'tipocuenta' => TipoCuenta::PasivoCorriente->value,
+                'tiposaldo' => 'Acreedor',
+                'es_reguladora' => false,
+                'saldo_apertura' => round($isrAnt, 2),
+                'cargos_periodo' => 0.0,
+                'abonos_periodo' => $impuestoRenta,
+                'movimiento_periodo' => $impuestoRenta,
+                'saldo_final' => $isrPorPagar,
+                'con_actividad' => true,
+                'monto_balance' => $isrPorPagar,
+            ]);
+        }
 
         $totalPasivoCorriente = round($pasivosCorrientes->sum('monto_balance'), 2);
         $totalPasivoNoCorriente = round($pasivosNoCorrientes->sum('monto_balance'), 2);
@@ -156,16 +186,16 @@ class EstadosFinancierosService
         $totalPasivoMasPatrimonio = round($totalPasivo + $patrimonioFinal, 2);
         $balanceCuadra = abs($totalActivo - $totalPasivoMasPatrimonio) < 0.01;
 
-        // =========================================================================
-        // 4. ESTADO DE FLUJOS DE EFECTIVO (Del período [fechaIni, fechaFin])
-        // =========================================================================
-        $cuentaEfectivo = $saldosCuentas->firstWhere('codigo', '1101');
-        $efectivoInicial = (float) ($cuentaEfectivo['saldo_apertura'] ?? 0);
-        $efectivoFinal = (float) ($cuentaEfectivo['saldo_final'] ?? 0);
+        //ESTADO DE FLUJOS DE EFECTIVO (Del período [fechaIni, fechaFin])
+        // Efectivo y equivalentes: cuentas 1101xx (Caja General, Bancos)
+        $esEfectivo = fn (?string $codigo): bool => $codigo !== null && str_starts_with($codigo, '1101');
+        $cuentasEfectivo = $saldosCuentas->filter(fn (array $c) => $esEfectivo($c['codigo']));
+        $efectivoInicial = (float) $cuentasEfectivo->sum('saldo_apertura');
+        $efectivoFinal = (float) $cuentasEfectivo->sum('saldo_final');
 
         $partidasEfectivo = Partida::with(['detalles.cuenta'])
             ->whereBetween('fecha', [$fechaIni, $fechaFin])
-            ->whereHas('detalles.cuenta', fn ($q) => $q->where('codigo', '1101'))
+            ->whereHas('detalles.cuenta', fn ($q) => $q->where('codigo', 'like', '1101%'))
             ->orderBy('fecha')
             ->orderBy('asiento')
             ->get();
@@ -176,13 +206,18 @@ class EstadosFinancierosService
         $flujoFinanciamiento = 0.0;
 
         foreach ($partidasEfectivo as $partida) {
-            $detEfectivo = $partida->detalles->first(fn ($d) => $d->cuenta?->codigo === '1101');
-            if (!$detEfectivo) {
+            $detsEfectivo = $partida->detalles->filter(fn ($d) => $esEfectivo($d->cuenta?->codigo));
+            if ($detsEfectivo->isEmpty()) {
                 continue;
             }
 
-            $netoEfectivo = (float) $detEfectivo->cargo - (float) $detEfectivo->abono;
-            $contrapartidas = $partida->detalles->filter(fn ($d) => $d->cuenta?->codigo !== '1101');
+            $netoEfectivo = (float) $detsEfectivo->sum('cargo') - (float) $detsEfectivo->sum('abono');
+            // Remesas entre caja y bancos: no cambian el efectivo total
+            if (abs($netoEfectivo) < 0.005) {
+                continue;
+            }
+
+            $contrapartidas = $partida->detalles->filter(fn ($d) => ! $esEfectivo($d->cuenta?->codigo));
             $codigosContra = $contrapartidas->pluck('cuenta.codigo')->filter();
 
             $esInversion = $codigosContra->contains(fn ($c) => str_starts_with($c, '12'));
@@ -204,13 +239,23 @@ class EstadosFinancierosService
         $flujoFinanciamiento = round($flujoFinanciamiento, 2);
         $variacionNetaEfectivo = round($flujoNetoOperacion + $flujoInversion + $flujoFinanciamiento, 2);
 
+        // Depreciación y amortización acumuladas (1202, 1204) e inventario (1103)
         $depreciacionPeriodo = round(
-            (float) ($saldosCuentas->firstWhere('codigo', '1201R')['movimiento_periodo'] ?? 0),
+            (float) $saldosCuentas->whereIn('codigo', ['1202', '1204', '1201R'])->sum('movimiento_periodo'),
             2
         );
 
         $variacionInventario = round(
-            (float) ($saldosCuentas->firstWhere('codigo', '1104')['movimiento_periodo'] ?? 0),
+            (float) ($saldosCuentas->firstWhere('codigo', '1103')['movimiento_periodo'] ?? 0),
+            2
+        );
+
+        // Otros activos corrientes (clientes, IVA, anticipos a cuenta...): sin efectivo ni inventario
+        $variacionOtrosActivos = round(
+            (float) $saldosCuentas
+                ->where('tipocuenta', TipoCuenta::ActivoCorriente->value)
+                ->filter(fn (array $c) => ! $esEfectivo($c['codigo']) && $c['codigo'] !== '1103')
+                ->sum('movimiento_periodo'),
             2
         );
 
@@ -277,6 +322,7 @@ class EstadosFinancierosService
                     'resultado_periodo' => $resultadoPeriodo,
                     'depreciacion' => $depreciacionPeriodo,
                     'variacion_inventario' => -$variacionInventario,
+                    'variacion_otros_activos' => -$variacionOtrosActivos,
                     'variacion_pasivo_corriente' => $variacionPasivoOperativo,
                 ],
             ],
