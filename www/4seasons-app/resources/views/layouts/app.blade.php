@@ -28,10 +28,10 @@
             $verContabilidad = in_array($rol, ['admin', 'contador']);
 
             $enContabilidad = request()->routeIs(
-                'public.partidas.*', 'admin.partidas.*',
-                'public.cuentas.*', 'admin.cuentas.*',
-                'public.estados-financieros.*', 'admin.estados-financieros.*',
-                'admin.importacion.*'
+           'public.partidas.*', 'admin.partidas.*',
+           'public.cuentas.*', 'admin.cuentas.*',
+           'public.estados-financieros.*', 'admin.estados-financieros.*',
+           'public.libro-mayor.*', 'admin.libro-mayor.*'
             );
         @endphp
 
@@ -96,6 +96,13 @@
                                         class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
                                             Cuentas T
                                         </a>
+                                    </li>
+                                   <li>
+                                       <a href="{{ route('public.libro-mayor.index') }}"
+                                      @if (request()->routeIs('public.libro-mayor.*', 'admin.libro-mayor.*')) aria-current="page" @endif
+                                      class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
+                                      Libro Mayor
+                                      </a>
                                     </li>
                                     <li>
                                         <a href="{{ route('public.estados-financieros.index') }}"
