@@ -10,6 +10,7 @@ use App\Services\ImportacionContableService;
 use App\Services\ImportacionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -17,6 +18,9 @@ use Throwable;
 
 class CuentaController extends Controller
 {
+    /** Zona horaria de la empresa, usada para saber cuál es el mes en curso. */
+    private const ZONA_HORARIA_LOCAL = 'America/El_Salvador';
+
     public function index(Request $request): View
     {
         $buscar = trim((string) $request->query('buscar', ''));
@@ -96,30 +100,87 @@ class CuentaController extends Controller
 
         return response()->streamDownload(function () {
             $salida = fopen('php://output', 'w');
-            fwrite($salida, "\xEF\xBB\xBF"); // BOM para que Excel lea las tildes
+            fwrite($salida, "\xEF\xBB\xBF");
             fputcsv($salida, ImportacionContableService::ENCABEZADOS_FORMATO_CUENTAS, ',', '"', '');
             fclose($salida);
         }, 'FormatoCatalogoCuentas.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function show(Cuenta $cuenta): View
+    public function show(Request $request, Cuenta $cuenta): View
     {
-        // Movimientos de la cuenta en orden cronológico
-        $movimientos = $cuenta->detalles()->join('partidas', 'partidas.id', '=', 'detalles_partidas.partida_id')->orderBy('partidas.fecha')->orderBy('partidas.asiento')
+        // Mes en curso según la hora de El Salvado
+        $hoy = now(self::ZONA_HORARIA_LOCAL);
+        $inicioMesActual = $hoy->copy()->startOfMonth()->toDateString();
+        $finMesActual = $hoy->copy()->endOfMonth()->toDateString();
+
+        // Sin fechas en la URL se muestra el mes actual
+        $usarMesActual = ! $request->query->has('fecha_inicio') && ! $request->query->has('fecha_fin');
+
+        $fechaInicio = $usarMesActual ? $inicioMesActual
+            : (is_string($request->query('fecha_inicio')) ? trim($request->query('fecha_inicio')) : '');
+        $fechaFin = $usarMesActual ? $finMesActual
+            : (is_string($request->query('fecha_fin')) ? trim($request->query('fecha_fin')) : '');
+
+        // Filtro por rango de fechas (mismas reglas que el registro de partidas)
+        $validador = Validator::make([
+            'fecha_inicio' => $fechaInicio !== '' ? $fechaInicio : null,
+            'fecha_fin' => $fechaFin !== '' ? $fechaFin : null,
+        ], [
+            'fecha_inicio' => ['nullable', 'date_format:Y-m-d'],
+            'fecha_fin' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:fecha_inicio'],
+        ], [
+            'fecha_inicio.date_format' => 'La fecha de inicio no es válida.',
+            'fecha_fin.date_format' => 'La fecha de fin no es válida.',
+            'fecha_fin.after_or_equal' => 'La fecha de fin debe ser igual o posterior a la fecha de inicio.',
+        ]);
+
+        $filtroValido = ! $validador->fails();
+        $filtrarInicio = $filtroValido && $fechaInicio !== '';
+        $filtrarFin = $filtroValido && $fechaFin !== '';
+
+        $esDeudora = $cuenta->tiposaldo === 'Deudor';
+        $saldoInicial = round((float) $cuenta->saldo, 2);
+
+        // Movimientos anteriores al rango: se acumulan en el saldo de apertura del período
+        $cargosAnteriores = 0.0;
+        $abonosAnteriores = 0.0;
+        if ($filtrarInicio) {
+            $anteriores = $cuenta->detalles()->join('partidas', 'partidas.id', '=', 'detalles_partidas.partida_id')
+                ->whereDate('partidas.fecha', '<', $fechaInicio)
+                ->selectRaw('COALESCE(SUM(detalles_partidas.cargo), 0) AS cargos, COALESCE(SUM(detalles_partidas.abono), 0) AS abonos')
+                ->first();
+            $cargosAnteriores = round((float) $anteriores->cargos, 2);
+            $abonosAnteriores = round((float) $anteriores->abonos, 2);
+        }
+
+        // Saldo al inicio del período según la naturaleza (negativo = contrario a su naturaleza)
+        $saldoApertura = $esDeudora
+            ? round($saldoInicial + $cargosAnteriores - $abonosAnteriores, 2)
+            : round($saldoInicial + $abonosAnteriores - $cargosAnteriores, 2);
+
+        // Movimientos de la cuenta dentro del rango, en orden cronológico
+        $movimientos = $cuenta->detalles()->join('partidas', 'partidas.id', '=', 'detalles_partidas.partida_id')
+            ->when($filtrarInicio, fn ($q) => $q->whereDate('partidas.fecha', '>=', $fechaInicio))
+            ->when($filtrarFin, fn ($q) => $q->whereDate('partidas.fecha', '<=', $fechaFin))
+            ->orderBy('partidas.fecha')->orderBy('partidas.asiento')
             ->select('detalles_partidas.*')->with('partida')->get();
 
         $debe = $movimientos->filter(fn ($m) => (float) $m->cargo > 0)->values();
         $haber = $movimientos->filter(fn ($m) => (float) $m->abono > 0)->values();
 
-        $esDeudora = $cuenta->tiposaldo === 'Deudor';
-        $saldoInicial = round((float) $cuenta->saldo, 2);
         $totalCargos = round((float) $debe->sum('cargo'), 2);
         $totalAbonos = round((float) $haber->sum('abono'), 2);
 
-        $sumaDebe = round($totalCargos + ($esDeudora ? $saldoInicial : 0), 2);
-        $sumaHaber = round($totalAbonos + ($esDeudora ? 0 : $saldoInicial), 2);
+        // El saldo de apertura va del lado de su naturaleza; si es contrario, del lado opuesto
+        $aperturaEnDebe = $saldoApertura >= 0 ? $esDeudora : ! $esDeudora;
+        $montoApertura = abs($saldoApertura);
 
-        $saldoFinal = $esDeudora ? round($saldoInicial + $totalCargos - $totalAbonos, 2) : round($saldoInicial + $totalAbonos - $totalCargos, 2);
+        $sumaDebe = round($totalCargos + ($aperturaEnDebe ? $montoApertura : 0), 2);
+        $sumaHaber = round($totalAbonos + ($aperturaEnDebe ? 0 : $montoApertura), 2);
+
+        $saldoFinal = $esDeudora
+            ? round($saldoApertura + $totalCargos - $totalAbonos, 2)
+            : round($saldoApertura + $totalAbonos - $totalCargos, 2);
 
         return view('admin.contables.cuentas.show', [
             'cuenta' => $cuenta,
@@ -127,12 +188,21 @@ class CuentaController extends Controller
             'haber' => $haber,
             'esDeudora' => $esDeudora,
             'saldoInicial' => $saldoInicial,
+            'saldoApertura' => $saldoApertura,
+            'aperturaEnDebe' => $aperturaEnDebe,
             'totalCargos' => $totalCargos,
             'totalAbonos' => $totalAbonos,
             'sumaDebe' => $sumaDebe,
             'sumaHaber' => $sumaHaber,
             'saldoFinal' => $saldoFinal,
-            'totalMovimientos' => $movimientos->count(),
+            'movimientosPeriodo' => $movimientos->count(),
+            // Total sin filtro: decide si la cuenta se puede eliminar
+            'totalMovimientos' => $cuenta->detalles()->count(),
+            'fechaInicio' => $fechaInicio,
+            'fechaFin' => $fechaFin,
+            'hayFiltroFechas' => $filtrarInicio || $filtrarFin,
+            'esMesActual' => $filtroValido && $fechaInicio === $inicioMesActual && $fechaFin === $finMesActual,
+            'erroresFiltro' => $validador->errors(),
         ]);
     }
 

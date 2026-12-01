@@ -4,11 +4,26 @@
 
 @section('content')
     @php
+        $fmt = fn (string $f) => \Illuminate\Support\Carbon::parse($f)->format('d/m/Y');
+        $filtraInicio = $hayFiltroFechas && $fechaInicio !== '';
+        $filtraFin = $hayFiltroFechas && $fechaFin !== '';
+        $textoRango = match (true) {
+            ! $hayFiltroFechas => '',
+            $filtraInicio && $filtraFin => 'del ' . $fmt($fechaInicio) . ' al ' . $fmt($fechaFin),
+            $filtraInicio => 'desde el ' . $fmt($fechaInicio),
+            default => 'hasta el ' . $fmt($fechaFin),
+        };
+        $rangoValido = $erroresFiltro->isEmpty();
+
+        // Con fecha de inicio, el saldo inicial más los movimientos previos forman el saldo anterior
+        $etiquetaApertura = $filtraInicio ? 'Saldo anterior al ' . $fmt($fechaInicio) : 'Saldo inicial';
+        $etiquetaFinal = $filtraFin ? 'Saldo al ' . $fmt($fechaFin) : 'Saldo final';
+
         $ladoDebe = collect();
         $ladoHaber = collect();
 
-        if ($saldoInicial > 0) {
-            ($esDeudora ? $ladoDebe : $ladoHaber)->push(['inicial' => true, 'monto' => $saldoInicial]);
+        if (abs($saldoApertura) > 0) {
+            ($aperturaEnDebe ? $ladoDebe : $ladoHaber)->push(['inicial' => true, 'monto' => abs($saldoApertura)]);
         }
 
         foreach ($debe as $m) {
@@ -90,13 +105,81 @@
             </div>
         @endif
 
+        <form method="GET" action="{{ url()->current() }}" aria-labelledby="titulo-filtro-fechas"
+              class="mt-8 rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6">
+            <h2 id="titulo-filtro-fechas" class="text-base font-semibold text-azul">Filtrar por rango de fechas</h2>
+            <p class="mt-1 text-sm text-tinta-suave">
+                Por defecto se muestra el mes actual. Los movimientos anteriores a la fecha de inicio se suman al saldo anterior.
+                Puedes indicar solo una de las dos fechas para un rango abierto, o dejar ambas vacías para ver todos los movimientos.
+            </p>
+
+            <div class="mt-4 flex flex-wrap items-end gap-3">
+                <div class="w-full sm:w-48">
+                    <label for="fecha_inicio" class="etiqueta">Desde</label>
+                    <input type="date" id="fecha_inicio" name="fecha_inicio"
+                           value="{{ $fechaInicio }}"
+                           @if ($rangoValido && $fechaFin !== '') max="{{ $fechaFin }}" @endif
+                           @if ($erroresFiltro->has('fecha_inicio')) aria-invalid="true" aria-describedby="filtro-fechas-error" @endif
+                           class="campo tabular-nums" />
+                </div>
+
+                <div class="w-full sm:w-48">
+                    <label for="fecha_fin" class="etiqueta">Hasta</label>
+                    <input type="date" id="fecha_fin" name="fecha_fin"
+                           value="{{ $fechaFin }}"
+                           @if ($rangoValido && $fechaInicio !== '') min="{{ $fechaInicio }}" @endif
+                           @if ($erroresFiltro->has('fecha_fin')) aria-invalid="true" aria-describedby="filtro-fechas-error" @endif
+                           class="campo tabular-nums" />
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primario">
+                        Aplicar filtro
+                    </button>
+
+                    @unless ($esMesActual)
+                        <a href="{{ url()->current() }}" class="btn btn-secundario">
+                            Mes actual
+                        </a>
+                    @endunless
+
+                    @if ($hayFiltroFechas || ! $rangoValido)
+                        <a href="{{ url()->current() . '?' . http_build_query(['fecha_inicio' => '', 'fecha_fin' => '']) }}" class="btn btn-fantasma">
+                            <x-icono nombre="cerrar" class="size-4" />
+                            Ver todos los movimientos
+                        </a>
+                    @endif
+                </div>
+            </div>
+
+            @unless ($rangoValido)
+                <div id="filtro-fechas-error" role="alert" class="aviso mt-4 bg-peligro-100 text-peligro">
+                    <x-icono nombre="alerta" class="mt-0.5 size-5" />
+                    <ul class="space-y-1">
+                        @foreach ($erroresFiltro->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endunless
+        </form>
+
+        @if ($hayFiltroFechas)
+            <p role="status" class="mt-4 text-[15px] text-tinta-suave">
+                {{ $esMesActual ? 'Mes actual:' : '' }}
+                {{ $movimientosPeriodo }} {{ $movimientosPeriodo === 1 ? 'movimiento' : 'movimientos' }} {{ $textoRango }}
+            </p>
+        @endif
+
         <section aria-labelledby="titulo-resumen" class="mt-8">
             <h2 id="titulo-resumen" class="sr-only">Resumen de la cuenta</h2>
 
             <dl class="grid gap-x-5 gap-y-6 rounded-marca-lg border border-linea bg-blanco p-6 sm:grid-cols-4 sm:p-8">
                 <div>
-                    <dt class="text-sm text-tinta-suave">Saldo inicial</dt>
-                    <dd class="mt-1 text-[15px] font-medium text-azul tabular-nums">${{ number_format($saldoInicial, 2) }}</dd>
+                    <dt class="text-sm text-tinta-suave">{{ $etiquetaApertura }}</dt>
+                    <dd class="mt-1 text-[15px] font-medium tabular-nums {{ $saldoApertura < 0 ? 'text-peligro' : 'text-azul' }}">
+                        {{ $saldoApertura < 0 ? '-' : '' }}${{ number_format(abs($saldoApertura), 2) }}
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-sm text-tinta-suave">Total cargos</dt>
@@ -107,7 +190,7 @@
                     <dd class="mt-1 text-[15px] font-medium text-azul tabular-nums">${{ number_format($totalAbonos, 2) }}</dd>
                 </div>
                 <div>
-                    <dt class="text-sm text-tinta-suave">Saldo final</dt>
+                    <dt class="text-sm text-tinta-suave">{{ $etiquetaFinal }}</dt>
                     <dd class="mt-1 text-[15px] font-semibold tabular-nums {{ $contrarioANaturaleza ? 'text-peligro' : 'text-azul' }}">
                         {{ $saldoFinal < 0 ? '-' : '' }}${{ number_format(abs($saldoFinal), 2) }}
                     </dd>
@@ -125,6 +208,9 @@
                     <div class="border-b-2 border-azul pb-3 text-center">
                         <p class="text-sm text-tinta-suave tabular-nums">{{ $cuenta->codigo }}</p>
                         <p class="text-lg font-semibold text-azul">{{ $cuenta->cuenta }}</p>
+                        @if ($hayFiltroFechas)
+                            <p class="mt-0.5 text-sm text-tinta-suave tabular-nums">Movimientos {{ $textoRango }}</p>
+                        @endif
                     </div>
 
                     <table class="w-full border-collapse text-left text-[15px]">
@@ -144,7 +230,7 @@
                                     <td class="px-4 py-2">
                                         @if ($izq)
                                             @if ($izq['inicial'])
-                                                <span class="text-tinta-suave italic">Saldo inicial</span>
+                                                <span class="text-tinta-suave italic">{{ $etiquetaApertura }}</span>
                                             @else
                                                 @php($rutaPartidaIzq = $puedeEditar ? route('admin.partidas.show', $izq['partida']) : route('public.partidas.show', $izq['partida']))
                                                 <a href="{{ $rutaPartidaIzq }}" class="font-medium text-azul hover:underline">
@@ -153,7 +239,7 @@
                                                 <span class="ml-1 text-sm text-tinta-suave tabular-nums">{{ $izq['partida']->fecha->format('d/m/Y') }}</span>
                                             @endif
                                         @elseif ($i === 0 && $ladoDebe->isEmpty())
-                                            <span class="text-sm text-tinta-suave">Sin cargos</span>
+                                            <span class="text-sm text-tinta-suave">{{ $hayFiltroFechas ? 'Sin cargos en el período' : 'Sin cargos' }}</span>
                                         @endif
                                     </td>
                                     <td class="border-r-2 border-azul px-4 py-2 text-right tabular-nums">
@@ -164,7 +250,7 @@
                                     <td class="px-4 py-2">
                                         @if ($der)
                                             @if ($der['inicial'])
-                                                <span class="text-tinta-suave italic">Saldo inicial</span>
+                                                <span class="text-tinta-suave italic">{{ $etiquetaApertura }}</span>
                                             @else
                                                 @php($rutaPartidaDer = $puedeEditar ? route('admin.partidas.show', $der['partida']) : route('public.partidas.show', $der['partida']))
                                                 <a href="{{ $rutaPartidaDer }}" class="font-medium text-azul hover:underline">
@@ -173,7 +259,7 @@
                                                 <span class="ml-1 text-sm text-tinta-suave tabular-nums">{{ $der['partida']->fecha->format('d/m/Y') }}</span>
                                             @endif
                                         @elseif ($i === 0 && $ladoHaber->isEmpty())
-                                            <span class="text-sm text-tinta-suave">Sin abonos</span>
+                                            <span class="text-sm text-tinta-suave">{{ $hayFiltroFechas ? 'Sin abonos en el período' : 'Sin abonos' }}</span>
                                         @endif
                                     </td>
                                     <td class="px-4 py-2 text-right tabular-nums">
