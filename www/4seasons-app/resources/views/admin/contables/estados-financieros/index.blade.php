@@ -321,11 +321,11 @@
                         </p>
                     </div>
                     @if ($bal['cuadra'])
-                        <span class="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200">
-                            Ecuación Contable Cuadrada (A = P + C)
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold text-emerald-200">
+                            Ecuación Contable Cuadrada
                         </span>
                     @else
-                        <span class="rounded-full bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-200">
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold text-rose-200">
                             Diferencia detectada en balance
                         </span>
                     @endif
@@ -533,11 +533,15 @@
                                     <td class="px-2.5 py-2 text-right">${{ number_format($flu['indirecto']['depreciacion'], 2) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">Disminución (aumento) en inventarios (1104)</td>
+                                    <td class="px-2.5 py-2">Disminución (aumento) en inventarios (1103)</td>
                                     <td class="px-2.5 py-2 text-right">${{ number_format($flu['indirecto']['variacion_inventario'], 2) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">Aumento (disminución) en pasivos operativos (2101–2102)</td>
+                                    <td class="px-2.5 py-2">Disminución (aumento) en otros activos corrientes (IVA, anticipos, clientes)</td>
+                                    <td class="px-2.5 py-2 text-right">${{ number_format($flu['indirecto']['variacion_otros_activos'], 2) }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-2.5 py-2">Aumento (disminución) en pasivos operativos corrientes</td>
                                     <td class="px-2.5 py-2 text-right">${{ number_format($flu['indirecto']['variacion_pasivo_corriente'], 2) }}</td>
                                 </tr>
                                 <tr class="bg-aqua-100/70 font-semibold text-azul-900">
