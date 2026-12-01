@@ -20,9 +20,6 @@
                      alt="4Seasons"
                      class="logo-print h-12 w-auto" />
                 <div>
-                    <p class="text-xs font-semibold tracking-wider text-aqua-600 uppercase">
-                        Reporte Contable Oficial · NIIF para PYMES
-                    </p>
                     <h2 class="text-xl font-bold text-azul">
                         {{ $empresa->nombre ?? '4Seasons' }}
                     </h2>
@@ -44,14 +41,14 @@
         {{-- Encabezado en pantalla --}}
         <div class="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-linea pb-6 print:hidden">
             <div>
-                <p class="text-sm font-medium text-aqua-600">
-                    Contabilidad General · NIIF para las PYMES
-                </p>
                 <h1 class="mt-1 text-3xl font-semibold tracking-[-0.02em] text-azul">
-                    {{ $empresa->nombre ?? '4Seasons' }} — Estados Financieros
+                    {{ $empresa->nombre ?? '4Seasons' }}: Estados Financieros
                 </h1>
                 <p class="mt-1 text-sm text-tinta-suave">
-                    Cifras expresadas en Dólares de los Estados Unidos de América (USD) · Período del
+                    Cifras expresadas en Dólares de los Estados Unidos de América (USD) 
+                </p>
+                <p class="mt-1 text-sm text-tinta-suave">
+                    Período del
                     <strong class="text-azul">{{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}</strong>
                     al
                     <strong class="text-azul">{{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }}</strong>
@@ -147,19 +144,19 @@
             </button>
             <button type="button" data-ef-tab="resultados"
                     class="ef-tab-btn cursor-pointer rounded-marca-sm border border-linea bg-blanco px-4 py-2 text-xs font-medium text-azul hover:border-azul">
-                1. Estado de Resultados
+                Estado de Resultados
             </button>
             <button type="button" data-ef-tab="patrimonio"
                     class="ef-tab-btn cursor-pointer rounded-marca-sm border border-linea bg-blanco px-4 py-2 text-xs font-medium text-azul hover:border-azul">
-                2. Cambios en el Patrimonio
+                Cambios en el Patrimonio
             </button>
             <button type="button" data-ef-tab="balance"
                     class="ef-tab-btn cursor-pointer rounded-marca-sm border border-linea bg-blanco px-4 py-2 text-xs font-medium text-azul hover:border-azul">
-                3. Situación Financiera
+                Situación Financiera
             </button>
             <button type="button" data-ef-tab="flujos"
                     class="ef-tab-btn cursor-pointer rounded-marca-sm border border-linea bg-blanco px-4 py-2 text-xs font-medium text-azul hover:border-azul">
-                4. Flujos de Efectivo
+                Flujos de Efectivo
             </button>
         </div>
 
@@ -167,7 +164,7 @@
             {{-- ESTADO DE RESULTADOS INTEGRAL --}}
             <section data-ef-panel="resultados" class="overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs">
                 <header class="bg-azul px-6 py-4 text-blanco">
-                    <h2 class="text-lg font-semibold">1. Estado de Resultados Integral</h2>
+                    <h2 class="text-lg font-semibold">Estado de Resultados Integral</h2>
                     <p class="text-xs text-azul-100">
                         Del {{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}
                         al {{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }} (USD)
@@ -253,7 +250,7 @@
             {{-- ESTADO DE CAMBIOS EN EL PATRIMONIO --}}
             <section data-ef-panel="patrimonio" class="overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs">
                 <header class="bg-azul px-6 py-4 text-blanco">
-                    <h2 class="text-lg font-semibold">2. Estado de Cambios en el Patrimonio</h2>
+                    <h2 class="text-lg font-semibold">Estado de Cambios en el Patrimonio</h2>
                     <p class="text-xs text-azul-100">
                         Del {{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}
                         al {{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }} (USD)
@@ -318,18 +315,18 @@
             <section data-ef-panel="balance" class="overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs">
                 <header class="flex flex-wrap items-center justify-between gap-2 bg-azul px-6 py-4 text-blanco">
                     <div>
-                        <h2 class="text-lg font-semibold">3. Estado de Situación Financiera (Balance General)</h2>
+                        <h2 class="text-lg font-semibold">Estado de Situación Financiera (Balance General)</h2>
                         <p class="text-xs text-azul-100">
                             Saldos acumulados al {{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }} (USD)
                         </p>
                     </div>
                     @if ($bal['cuadra'])
                         <span class="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200">
-                            ✔ Ecuación Contable Cuadrada (A = P + C)
+                            Ecuación Contable Cuadrada (A = P + C)
                         </span>
                     @else
                         <span class="rounded-full bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-200">
-                            ⚠ Diferencia detectada en balance
+                            Diferencia detectada en balance
                         </span>
                     @endif
                 </header>
@@ -462,7 +459,7 @@
             {{-- ESTADO DE FLUJOS DE EFECTIVO --}}
             <section data-ef-panel="flujos" class="overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs">
                 <header class="bg-azul px-6 py-4 text-blanco">
-                    <h2 class="text-lg font-semibold">4. Estado de Flujos de Efectivo</h2>
+                    <h2 class="text-lg font-semibold">Estado de Flujos de Efectivo</h2>
                     <p class="text-xs text-azul-100">
                         Del {{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}
                         al {{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }} (Cuenta 1101 · USD)

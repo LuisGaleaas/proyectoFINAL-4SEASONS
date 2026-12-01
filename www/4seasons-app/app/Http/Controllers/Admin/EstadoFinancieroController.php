@@ -32,7 +32,7 @@ class EstadoFinancieroController extends Controller
             $tasaIsr
         );
 
-        return view('admin.estados-financieros.index', [
+        return view('admin.contables.estados-financieros.index', [
             'empresa' => $empresa,
             'estados' => $estados,
         ]);

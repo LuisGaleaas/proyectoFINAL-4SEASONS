@@ -1035,10 +1035,6 @@
             @empty
                 <div class="col-span-full rounded-marca-lg border border-dashed border-azul/30 p-10 text-center">
                     <p class="text-[15px] text-tinta-suave">Aún no hay alternativas registradas. Agrégalas desde el panel de administración.</p>
-                    <a href="{{ url('/admin') }}" class="btn btn-secundario mt-4">
-                        Panel admin
-                        <x-icono nombre="flecha-der" class="size-4" />
-                    </a>
                 </div>
             @endforelse
         </div>
