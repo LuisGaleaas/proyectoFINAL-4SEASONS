@@ -255,22 +255,27 @@ class EstadoFinancieroController extends Controller
                 $hojaResultados[] = [$c['codigo'], $c['cuenta'], -(float) $c['movimiento_periodo']];
             }
             $hojaResultados[] = ['', 'Total Gastos de Operación', -(float) $res['total_gastos']];
-            $hojaResultados[] = ['', 'Utilidad (Pérdida) Antes de Impuestos', (float) $res['utilidad_antes_impuestos']];
-            $hojaResultados[] = ['', '(-) Impuesto Sobre la Renta', -(float) $res['impuesto_renta']];
-            $hojaResultados[] = ['', 'RESULTADO NETO DEL PERÍODO', (float) $res['resultado_periodo']];
+            $hojaResultados[] = ['', 'Utilidad (Pérdida) Antes de Reserva e Impuestos', (float) $res['utilidad_antes_impuestos']];
+            $hojaResultados[] = ['3102', '(-) Reserva Legal Societaria (' . number_format($estados['tasa_reserva_legal'] ?? 7.0, 2) . '%, Art. 123 C. Com.)', -(float) ($res['reserva_legal'] ?? 0)];
+            $hojaResultados[] = ['', 'Utilidad Antes de ISR (Renta Imponible)', (float) ($res['utilidad_antes_isr'] ?? $res['utilidad_antes_impuestos'])];
+            $hojaResultados[] = ['2108', '(-) Impuesto Sobre la Renta (' . number_format($estados['tasa_isr'], 2) . '%, Art. 41 LISR)', -(float) $res['impuesto_renta']];
+            $hojaResultados[] = ['3103', 'UTILIDAD NETA DEL EJERCICIO', (float) $res['resultado_periodo']];
 
             $todas['1. Estado de Resultados'] = $hojaResultados;
         }
 
         if ($filtro === 'todos' || $filtro === 'patrimonio') {
+            $reservaPat = (float) ($pat['reserva_legal'] ?? 0);
             $todas['2. Cambios Patrimonio'] = [
-                ['Concepto', 'Capital Social (3101)', 'Resultados Acum. y Período', 'Total Patrimonio (USD)'],
-                ['Saldo de apertura del período', (float) $pat['capital_inicial'], (float) ($pat['resultados_anteriores'] ?? 0), (float) ($pat['capital_inicial'] + ($pat['resultados_anteriores'] ?? 0))],
-                ['Aportes / movimientos directos de capital', (float) $pat['aportes_adicionales'], 0.00, (float) $pat['aportes_adicionales']],
-                ['Resultado integral del período', 0.00, (float) $pat['resultado_periodo'], (float) $pat['resultado_periodo']],
+                ['Concepto', 'Capital Social (3101)', 'Reserva Legal (3102)', 'Resultados Acum. y Período', 'Total Patrimonio (USD)'],
+                ['Saldo de apertura del período', (float) $pat['capital_inicial'], 0.00, (float) ($pat['resultados_anteriores'] ?? 0), (float) ($pat['capital_inicial'] + ($pat['resultados_anteriores'] ?? 0))],
+                ['Aportes / movimientos directos de capital', (float) $pat['aportes_adicionales'], 0.00, 0.00, (float) $pat['aportes_adicionales']],
+                ['Reserva Legal del período (7.00% Art. 123 C. Com.)', 0.00, $reservaPat, 0.00, $reservaPat],
+                ['Resultado neto del período', 0.00, 0.00, (float) $pat['resultado_periodo'], (float) $pat['resultado_periodo']],
                 [
                     'SALDO FINAL DEL PATRIMONIO NETO',
                     (float) ($pat['capital_inicial'] + $pat['aportes_adicionales']),
+                    $reservaPat,
                     (float) (($pat['resultados_anteriores'] ?? 0) + $pat['resultado_periodo']),
                     (float) $pat['patrimonio_final'],
                 ],
@@ -309,10 +314,13 @@ class EstadoFinancieroController extends Controller
             foreach ($pat['cuentas'] as $c) {
                 $hojaBalance[] = [$c['codigo'], $c['cuenta'], (float) $c['saldo_final']];
             }
+            if (abs($bal['reserva_legal'] ?? 0) >= 0.01) {
+                $hojaBalance[] = ['3102', 'Reserva Legal (7%)', (float) $bal['reserva_legal']];
+            }
             if (abs($bal['resultados_anteriores'] ?? 0) >= 0.01) {
                 $hojaBalance[] = ['3200', 'Resultados Acumulados Anteriores', (float) $bal['resultados_anteriores']];
             }
-            $hojaBalance[] = ['3201', 'Resultado del Período', (float) $pat['resultado_periodo']];
+            $hojaBalance[] = ['3103', 'Utilidad del Presente Ejercicio', (float) $pat['resultado_periodo']];
             $hojaBalance[] = ['', 'Total Patrimonio Neto', (float) $bal['patrimonio_final']];
             $hojaBalance[] = ['', 'TOTAL PASIVO Y PATRIMONIO', (float) $bal['total_pasivo_patrimonio']];
 

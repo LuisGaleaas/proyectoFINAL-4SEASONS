@@ -222,12 +222,22 @@
                             </tr>
 
                             <tr class="font-semibold text-azul">
-                                <th scope="row" colspan="2" class="px-5 py-3 text-left">Utilidad (pérdida) antes de impuestos</th>
+                                <th scope="row" colspan="2" class="px-5 py-3 text-left">Utilidad (pérdida) antes de reserva e impuestos</th>
                                 <td class="px-5 py-3 text-right {{ $tono($res['utilidad_antes_impuestos']) }}">{{ $dinero($res['utilidad_antes_impuestos']) }}</td>
                             </tr>
                             <tr>
                                 <th scope="row" colspan="2" class="px-5 py-3 text-left font-normal text-tinta-suave">
-                                    (-) Impuesto sobre la renta ({{ number_format($estados['tasa_isr'], 2) }}%, solo sobre utilidad positiva)
+                                    (-) Reserva legal societaria ({{ number_format($estados['tasa_reserva_legal'] ?? 7.0, 2) }}% Art. 123 C. Com.)
+                                </th>
+                                <td class="px-5 py-3 text-right">{{ $egreso($res['reserva_legal'] ?? 0) }}</td>
+                            </tr>
+                            <tr class="font-semibold text-azul">
+                                <th scope="row" colspan="2" class="px-5 py-3 text-left">Utilidad antes de ISR (renta imponible)</th>
+                                <td class="px-5 py-3 text-right {{ $tono($res['utilidad_antes_isr'] ?? $res['utilidad_antes_impuestos']) }}">{{ $dinero($res['utilidad_antes_isr'] ?? $res['utilidad_antes_impuestos']) }}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" colspan="2" class="px-5 py-3 text-left font-normal text-tinta-suave">
+                                    (-) Impuesto sobre la renta ({{ number_format($estados['tasa_isr'], 2) }}% Art. 41 LISR)
                                 </th>
                                 <td class="px-5 py-3 text-right">{{ $egreso($res['impuesto_renta']) }}</td>
                             </tr>
@@ -254,8 +264,9 @@
 
                 @php
                     $resAnteriores = (float) ($pat['resultados_anteriores'] ?? 0);
+                    $reservaPat = (float) ($pat['reserva_legal'] ?? 0);
                     $aperturaTotal = $pat['capital_inicial'] + $resAnteriores;
-                    $cierreCapital = $pat['capital_inicial'] + $pat['aportes_adicionales'];
+                    $cierreCapital = $pat['capital_inicial'] + $pat['aportes_adicionales'] + $reservaPat;
                     $cierreResultados = $resAnteriores + $pat['resultado_periodo'];
                 @endphp
 
@@ -283,6 +294,14 @@
                                 <td class="px-5 py-3 text-right">$0.00</td>
                                 <td class="px-5 py-3 text-right">{{ $dinero($pat['aportes_adicionales']) }}</td>
                             </tr>
+                            @if ($reservaPat > 0)
+                                <tr>
+                                    <th scope="row" class="px-5 py-3 text-left font-normal">Reserva legal del período (7.00% Art. 123 C. Com.)</th>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($reservaPat) }}</td>
+                                    <td class="px-5 py-3 text-right">$0.00</td>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($reservaPat) }}</td>
+                                </tr>
+                            @endif
                             <tr>
                                 <th scope="row" class="px-5 py-3 text-left font-normal">Resultado integral del período</th>
                                 <td class="px-5 py-3 text-right">$0.00</td>
@@ -418,6 +437,13 @@
                                         <td class="px-5 py-3 text-right">{{ $dinero($cuenta['saldo_final']) }}</td>
                                     </tr>
                                 @endforeach
+                                @if (abs($bal['reserva_legal'] ?? 0) >= 0.01)
+                                    <tr>
+                                        <td class="px-5 py-3 text-tinta-suave">3102</td>
+                                        <td class="px-5 py-3">Reserva legal (7%)</td>
+                                        <td class="px-5 py-3 text-right">{{ $dinero($bal['reserva_legal']) }}</td>
+                                    </tr>
+                                @endif
                                 @if (abs($bal['resultados_anteriores'] ?? 0) >= 0.01)
                                     <tr>
                                         <td class="px-5 py-3 text-tinta-suave">3200</td>
@@ -426,8 +452,8 @@
                                     </tr>
                                 @endif
                                 <tr>
-                                    <td class="px-5 py-3 text-tinta-suave">3201</td>
-                                    <td class="px-5 py-3">Resultado del período</td>
+                                    <td class="px-5 py-3 text-tinta-suave">3103</td>
+                                    <td class="px-5 py-3">Utilidad del presente ejercicio</td>
                                     <td class="px-5 py-3 text-right {{ $tono($pat['resultado_periodo']) }}">{{ $dinero($pat['resultado_periodo']) }}</td>
                                 </tr>
                                 <tr class="font-semibold text-azul">

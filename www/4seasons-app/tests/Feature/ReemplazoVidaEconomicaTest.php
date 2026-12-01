@@ -119,8 +119,136 @@ class ReemplazoVidaEconomicaTest extends TestCase
         $response->assertSee('Comparador Defensor vs. Retador (VAD vs. VAR)');
         $response->assertSee('Calculadora de vida económica óptima del activo (k*)');
         $response->assertSee('Envíos C807 Actual');
-        $response->assertSee('Moto Honda Navi Propia');
+        $response->assertSee('Moto Honda Navi Propia (Inversión: $2,100.00)');
+        $response->assertSee('VAD = -P(A/P, i, n) + VS(A/F, i, n) - CAO + Ingresos');
+        $response->assertSee('VAR = -I₀(A/P, i, n) + VS(A/F, i, n) - CAO + Ingresos');
+        $response->assertDontSee('P_def');
+        $response->assertDontSee('VS_def');
+        $response->assertDontSee('CAO_def');
+        $response->assertDontSee('I_ret');
+        $response->assertDontSee('VS_ret');
+        $response->assertDontSee('CAO_ret');
+        $response->assertDontSee('I_0:');
+        $response->assertDontSee('CAUE_k');
+        $response->assertDontSee('VS_k');
+        $response->assertDontSee('CAO_k');
         $response->assertSee('REEMPLAZAR AHORA');
         $response->assertSee('vida-svg-chart');
+    }
+
+    public function test_seeder_oficial_cuadra_con_cinco_pdfs_y_defensor_solo_lectura(): void
+    {
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+
+        $empresa = Empresa::where('nombre', '4Seasons')->firstOrFail();
+        $this->assertSame('Cecilia Emely Alemán', $empresa->propietario_contacto);
+        $this->assertSame('7952-2444', $empresa->telefono);
+        $this->assertSame('25.00', (string) $empresa->tasa_impuesto);
+
+        $nombres = [
+            'Situación Actual — Envíos C807 (Defensor)',
+            'Adquisición de Motocicleta Propia AKT AK125GTNG27 (Sub-caso Base A)',
+            'Casilleros Inteligentes (Boxful Smart Lockers)',
+            'Paquetería Económica a Domicilio (Boxful Envíos)',
+        ];
+        $this->assertSame(4, AlternativaInversion::whereIn('nombre', $nombres)->count());
+
+        $service = new CalculoFinancieroService();
+
+        $esperados = [
+            'Situación Actual — Envíos C807 (Defensor)' => ['vpn' => 0.00, 'tir' => null, 'baue' => 0.00, 'rcb' => 1.00],
+            'Adquisición de Motocicleta Propia AKT AK125GTNG27 (Sub-caso Base A)' => ['vpn' => 2363.11, 'tir' => 61.50, 'baue' => 574.77, 'rcb' => 1.33],
+            'Casilleros Inteligentes (Boxful Smart Lockers)' => ['vpn' => 2971.33, 'tir' => 193.92, 'baue' => 722.70, 'rcb' => 1.48],
+            'Paquetería Económica a Domicilio (Boxful Envíos)' => ['vpn' => 992.70, 'tir' => 103.62, 'baue' => 241.45, 'rcb' => 1.12],
+        ];
+
+        foreach ($esperados as $nombre => $meta) {
+            $alt = AlternativaInversion::with(['costos', 'fuentesDatos', 'varianzasAnuales'])
+                ->where('nombre', $nombre)
+                ->firstOrFail();
+
+            $this->assertTrue($alt->costos_cuadran, "Los costos de {$nombre} deben cuadrar.");
+            $this->assertCount(6, $alt->varianzasAnuales);
+            foreach ($alt->fuentes_por_dato as $fuenteDato) {
+                $this->assertTrue($fuenteDato['completo'], "El dato {$fuenteDato['clave']} de {$nombre} debe tener 2 fuentes.");
+            }
+
+            $vars = $service->normalizarVarianzas($alt->varianzasAnuales, $alt->vida_util_anios);
+            $depLr = (float) $alt->inversion_inicial > 0
+                ? $service->depreciacionLineaRecta($alt->inversion_inicial, $alt->valor_salvamento, $alt->vida_util_anios)
+                : [];
+            $flujos = $service->flujoDespuesDeImpuestos(
+                $alt->ingreso_anual,
+                $alt->costo_operativo_anual,
+                $alt->inversion_inicial,
+                $alt->valor_salvamento,
+                $alt->vida_util_anios,
+                (float) $empresa->tasa_impuesto,
+                $vars,
+                $depLr,
+                'LR'
+            );
+
+            $this->assertSame($meta['vpn'], $service->calcularVpn($flujos, $alt->tasa_tmar), "VAN de {$nombre}");
+            $this->assertSame($meta['tir'], $service->calcularTir($flujos), "TIR de {$nombre}");
+            $this->assertSame(
+                $meta['baue'],
+                $service->calcularCaue(
+                    $alt->inversion_inicial,
+                    $alt->costo_operativo_anual,
+                    $alt->valor_salvamento,
+                    $alt->tasa_tmar,
+                    $alt->vida_util_anios,
+                    $vars,
+                    $alt->ingreso_anual,
+                    (float) $empresa->tasa_impuesto,
+                    'LR',
+                    $depLr
+                ),
+                "BAUE de {$nombre}"
+            );
+            $this->assertSame(
+                $meta['rcb'],
+                $service->calcularBeneficioCosto(
+                    $alt->inversion_inicial,
+                    $alt->ingreso_anual,
+                    $alt->costo_operativo_anual,
+                    $alt->valor_salvamento,
+                    $alt->tasa_tmar,
+                    $alt->vida_util_anios,
+                    $vars,
+                    (float) $empresa->tasa_impuesto,
+                    'LR',
+                    $depLr
+                ),
+                "RCB de {$nombre}"
+            );
+        }
+
+        // Verificar Estados Financieros sincronizados con PDF 1 (noviembre 2026)
+        $ef = (new \App\Services\EstadosFinancierosService())->generar('2026-11-01', '2026-11-30', 25.0);
+        $this->assertSame(9, $ef['total_partidas']);
+        $this->assertSame(12570.00, $ef['resultados']['total_ventas']);
+        $this->assertSame(7500.00, $ef['resultados']['total_costos']);
+        $this->assertSame(3472.00, $ef['resultados']['total_gastos']);
+        $this->assertSame(1598.00, $ef['resultados']['utilidad_antes_impuestos']);
+        $this->assertSame(111.86, $ef['resultados']['reserva_legal']);
+        $this->assertSame(1486.14, $ef['resultados']['utilidad_antes_isr']);
+        $this->assertSame(371.54, $ef['resultados']['impuesto_renta']);
+        $this->assertSame(1114.60, $ef['resultados']['resultado_periodo']);
+        $this->assertSame(66848.00, $ef['balance']['total_activo']);
+        $this->assertSame(66848.00, $ef['balance']['total_pasivo_patrimonio']);
+        $this->assertTrue($ef['balance']['cuadra']);
+        $this->assertSame(12548.00, $ef['flujos']['efectivo_final']);
+
+        // Verificar que la vista reemplazo carga Defensor solo lectura (VAD = $0.00) y las 4 opciones en combobox
+        $response = $this->get(route('reemplazo'));
+        $response->assertStatus(200);
+        $response->assertSee('Solo lectura · Línea base verificada');
+        $response->assertSee('Situación Actual — Envíos C807 (Defensor)');
+        $response->assertSee('Adquisición de Motocicleta Propia AKT AK125GTNG27 (Sub-caso Base A) (Inversión: $1,085.90)');
+        $response->assertSee('Casilleros Inteligentes (Boxful Smart Lockers) (Inversión: $350.00)');
+        $response->assertSee('Paquetería Económica a Domicilio (Boxful Envíos) (Inversión: $250.00)');
     }
 }

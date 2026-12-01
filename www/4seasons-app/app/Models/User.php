@@ -25,6 +25,10 @@ class User extends Authenticatable
         'role',  //anadi el espacio de rol 
     ];
 
+    protected $attributes = [
+        'role' => 'admin',
+    ];
+
     /**
      * The attributes that should be hidden for serialization.
      *

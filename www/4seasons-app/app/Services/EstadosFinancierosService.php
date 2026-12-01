@@ -27,6 +27,14 @@ class EstadosFinancierosService
 
         $cuentas = Cuenta::orderBy('codigo')->get();
 
+        // Identificar asientos de cierre (cuentan con movimiento en 6101 Pérdidas o Ganancias)
+        // para que el Estado de Resultados y Balance General reflejen la balanza ajustada antes de cierre.
+        $partidasCierreIds = DetallePartida::query()
+            ->whereHas('cuenta', fn ($q) => $q->where('codigo', '6101'))
+            ->pluck('partida_id')
+            ->unique()
+            ->all();
+
         //Movimientos ANTERIORES a fechaInicio (para determinar saldos de apertura del período)
         $movAnteriores = DetallePartida::query()
             ->selectRaw('cuenta_id, COALESCE(SUM(cargo), 0) as total_cargos, COALESCE(SUM(abono), 0) as total_abonos')
@@ -35,10 +43,11 @@ class EstadosFinancierosService
             ->get()
             ->keyBy('cuenta_id');
 
-        //Movimientos DENTRO del período [fechaInicio, fechaFin]
+        //Movimientos DENTRO del período [fechaInicio, fechaFin] antes de asientos de cierre
         $movPeriodo = DetallePartida::query()
             ->selectRaw('cuenta_id, COALESCE(SUM(cargo), 0) as total_cargos, COALESCE(SUM(abono), 0) as total_abonos')
             ->whereHas('partida', fn ($q) => $q->whereBetween('fecha', [$fechaIni, $fechaFin]))
+            ->when(! empty($partidasCierreIds), fn ($q) => $q->whereNotIn('partida_id', $partidasCierreIds))
             ->groupBy('cuenta_id')
             ->get()
             ->keyBy('cuenta_id');
@@ -117,19 +126,30 @@ class EstadosFinancierosService
         $totalGastos = round($gastos->sum('movimiento_periodo'), 2);
         $utilidadAntesImpuestos = round($utilidadBruta - $totalGastos, 2);
 
-        $impuestoRenta = $utilidadAntesImpuestos > 0
-            ? round($utilidadAntesImpuestos * ($tasaIsr / 100.0), 2)
+        // Cálculo escalonado legal de El Salvador:
+        // 1) Reserva Legal del 7.00% sobre utilidad antes de reserva e impuestos (Art. 123 C. Com.)
+        // 2) Impuesto sobre la Renta sobre la renta imponible resultante (Art. 41 LISR)
+        $tasaReservaLegal = 7.0;
+        $reservaLegal = $utilidadAntesImpuestos > 0
+            ? round($utilidadAntesImpuestos * ($tasaReservaLegal / 100.0), 2)
+            : 0.00;
+        $utilidadAntesIsr = round($utilidadAntesImpuestos - $reservaLegal, 2);
+
+        $impuestoRenta = $utilidadAntesIsr > 0
+            ? round($utilidadAntesIsr * ($tasaIsr / 100.0), 2)
             : 0.00;
 
-        $resultadoPeriodo = round($utilidadAntesImpuestos - $impuestoRenta, 2);
+        $resultadoPeriodo = round($utilidadAntesIsr - $impuestoRenta, 2);
 
         // Resultado acumulado de períodos anteriores a fechaIni (para cuadrar Balance si fechaIni > inicio histórico)
         $ventasAnt = $saldosCuentas->where('tipocuenta', TipoCuenta::Ventas->value)->sum('saldo_apertura');
         $costosAnt = $saldosCuentas->where('tipocuenta', TipoCuenta::Costos->value)->sum('saldo_apertura');
         $gastosAnt = $saldosCuentas->where('tipocuenta', TipoCuenta::Gastos->value)->sum('saldo_apertura');
         $utilidadAnt = round($ventasAnt - $costosAnt - $gastosAnt, 2);
-        $isrAnt = $utilidadAnt > 0 ? round($utilidadAnt * ($tasaIsr / 100.0), 2) : 0.00;
-        $resultadosAcumuladosAnteriores = round($utilidadAnt - $isrAnt, 2);
+        $reservaAnt = $utilidadAnt > 0 ? round($utilidadAnt * ($tasaReservaLegal / 100.0), 2) : 0.00;
+        $utilidadAntesIsrAnt = round($utilidadAnt - $reservaAnt, 2);
+        $isrAnt = $utilidadAntesIsrAnt > 0 ? round($utilidadAntesIsrAnt * ($tasaIsr / 100.0), 2) : 0.00;
+        $resultadosAcumuladosAnteriores = round($utilidadAntesIsrAnt - $isrAnt, 2);
 
         // =========================================================================
         // 2. ESTADO DE CAMBIOS EN EL PATRIMONIO
@@ -137,7 +157,9 @@ class EstadosFinancierosService
         $cuentasPatrimonio = $conActividad($saldosCuentas->where('tipocuenta', TipoCuenta::Patrimonio->value));
         $capitalApertura = round($cuentasPatrimonio->sum('saldo_apertura'), 2);
         $aportesPeriodo = round($cuentasPatrimonio->sum('movimiento_periodo'), 2);
-        $patrimonioFinal = round($capitalApertura + $resultadosAcumuladosAnteriores + $aportesPeriodo + $resultadoPeriodo, 2);
+        $reservaRegistradaPeriodo = round((float) ($saldosCuentas->firstWhere('codigo', '3102')['movimiento_periodo'] ?? 0), 2);
+        $reservaLegalPorAplicar = round(max(0.0, $reservaLegal + $reservaAnt - $reservaRegistradaPeriodo), 2);
+        $patrimonioFinal = round($capitalApertura + $resultadosAcumuladosAnteriores + $aportesPeriodo + $reservaLegalPorAplicar + $resultadoPeriodo, 2);
 
         //ESTADO DE SITUACIÓN FINANCIERA (BALANCE GENERAL AL CIERRE fechaFin)
         $activosCorrientes = $this->formatearGrupoBalance(
@@ -268,6 +290,7 @@ class EstadosFinancierosService
             'fecha_inicio' => $fechaIni,
             'fecha_corte' => $fechaFin,
             'tasa_isr' => $tasaIsr,
+            'tasa_reserva_legal' => $tasaReservaLegal,
             'total_partidas' => Partida::whereBetween('fecha', [$fechaIni, $fechaFin])->count(),
 
             'resultados' => [
@@ -279,6 +302,8 @@ class EstadosFinancierosService
                 'gastos' => $gastos,
                 'total_gastos' => $totalGastos,
                 'utilidad_antes_impuestos' => $utilidadAntesImpuestos,
+                'reserva_legal' => $reservaLegal,
+                'utilidad_antes_isr' => $utilidadAntesIsr,
                 'impuesto_renta' => $impuestoRenta,
                 'resultado_periodo' => $resultadoPeriodo,
             ],
@@ -288,6 +313,7 @@ class EstadosFinancierosService
                 'capital_inicial' => $capitalApertura,
                 'resultados_anteriores' => $resultadosAcumuladosAnteriores,
                 'aportes_adicionales' => $aportesPeriodo,
+                'reserva_legal' => $reservaLegalPorAplicar,
                 'resultado_periodo' => $resultadoPeriodo,
                 'patrimonio_final' => $patrimonioFinal,
             ],
@@ -304,6 +330,7 @@ class EstadosFinancierosService
                 'total_pasivo_no_corriente' => $totalPasivoNoCorriente,
                 'total_pasivo' => $totalPasivo,
                 'resultados_anteriores' => $resultadosAcumuladosAnteriores,
+                'reserva_legal' => $reservaLegalPorAplicar,
                 'patrimonio_final' => $patrimonioFinal,
                 'total_pasivo_patrimonio' => $totalPasivoMasPatrimonio,
                 'cuadra' => $balanceCuadra,

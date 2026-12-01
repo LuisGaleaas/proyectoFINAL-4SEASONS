@@ -167,9 +167,14 @@
                 @php
                     /** @var \App\Models\AlternativaInversion $alt */
                     $alt = $res['objeto'];
-                    $tasaIsr = $empresa ? (float) $empresa->tasa_impuesto : 30.00;
+                    $tasaIsr = (float) ($alt->empresa?->tasa_impuesto ?? $empresa?->tasa_impuesto ?? 30.00);
                     $esRecomendada = $mejor_alternativa_id === $alt->id;
                     $porcentajeSensInicial = number_format((float) ($alt->porcentaje_sensibilidad ?? 10.0), 2, '.', '');
+                    $fmtVarPct = static function ($valor): string {
+                        $f6 = number_format((float) $valor, 6, '.', '');
+
+                        return preg_match('/\.\d{2}[1-9]/', $f6) ? rtrim($f6, '0') : number_format((float) $valor, 2, '.', '');
+                    };
                     $defaultsSimulador = [
                         'inversion' => number_format((float) $alt->inversion_inicial, 2, '.', ''),
                         'ingreso' => number_format((float) $alt->ingreso_anual, 2, '.', ''),
@@ -179,8 +184,8 @@
                         'sensibilidad' => $porcentajeSensInicial,
                         'varianzas' => collect($res['varianzas'])->mapWithKeys(fn ($v, $anio) => [
                             $anio => [
-                                'ingreso' => number_format((float) $v['varianza_ingreso_pct'], 2, '.', ''),
-                                'costo' => number_format((float) $v['varianza_costo_pct'], 2, '.', ''),
+                                'ingreso' => $fmtVarPct($v['varianza_ingreso_pct']),
+                                'costo' => $fmtVarPct($v['varianza_costo_pct']),
                             ],
                         ])->all(),
                     ];
@@ -369,10 +374,10 @@
                                                     <td class="px-3 py-2">
                                                         <div class="campo-unidad">
                                                             <input type="number"
-                                                                   step="0.01"
+                                                                   step="any"
                                                                    min="-100"
                                                                    max="1000"
-                                                                   value="{{ number_format((float) $vAnio['varianza_ingreso_pct'], 2, '.', '') }}"
+                                                                   value="{{ $fmtVarPct($vAnio['varianza_ingreso_pct']) }}"
                                                                    data-id="{{ $alt->id }}"
                                                                    data-anio="{{ $anio }}"
                                                                    data-tipo="ingreso"
@@ -384,10 +389,10 @@
                                                     <td class="px-3 py-2">
                                                         <div class="campo-unidad">
                                                             <input type="number"
-                                                                   step="0.01"
+                                                                   step="any"
                                                                    min="-100"
                                                                    max="1000"
-                                                                   value="{{ number_format((float) $vAnio['varianza_costo_pct'], 2, '.', '') }}"
+                                                                   value="{{ $fmtVarPct($vAnio['varianza_costo_pct']) }}"
                                                                    data-id="{{ $alt->id }}"
                                                                    data-anio="{{ $anio }}"
                                                                    data-tipo="costo"

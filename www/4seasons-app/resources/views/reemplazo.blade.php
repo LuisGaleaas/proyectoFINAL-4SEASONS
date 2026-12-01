@@ -136,13 +136,16 @@
 
             {{-- formularios defensor y retador --}}
             <div class="grid gap-6 lg:grid-cols-2">
-                {{-- defensor --}}
-                <fieldset @guest disabled @endguest class="rounded-marca-lg border border-linea bg-blanco p-6">
-                    <legend class="float-left w-full text-lg font-semibold text-azul">
-                        Defensor (situación actual / activo en uso)
+                {{-- defensor (solo lectura: línea base oficial Alternativa 1) --}}
+                <fieldset disabled class="rounded-marca-lg border border-linea bg-blanco/80 p-6">
+                    <legend class="float-left flex w-full flex-wrap items-center justify-between gap-2 text-lg font-semibold text-azul">
+                        <span>Defensor (situación actual / activo en uso)</span>
+                        <span class="inline-flex items-center rounded-full bg-neutro px-2.5 py-0.5 text-xs font-medium text-tinta-suave">
+                            Solo lectura · Línea base verificada
+                        </span>
                     </legend>
                     <p class="clear-left pt-1 text-xs text-tinta-suave">
-                        VAD = -P_def(A/P, i, n) + VS_def(A/F, i, n) - CAO_def + Ingresos_def
+                        VAD = -P(A/P, i, n) + VS(A/F, i, n) - CAO + Ingresos
                     </p>
 
                     <div class="mt-5 space-y-4">
@@ -150,17 +153,19 @@
                             <div>
                                 <label for="def-modo" class="etiqueta text-sm">Modalidad del Defensor</label>
                                 <select id="def-modo" class="campo campo-compacto">
-                                    <option value="DIRECTO">Gasto directo / Tercerización (P = $0)</option>
-                                    <option value="ACTIVO" selected>Activo propio existente en uso</option>
+                                    <option value="DIRECTO" @selected(($defensor_inicial['modo'] ?? 'DIRECTO') === 'DIRECTO')>Gasto directo / Tercerización (P = $0)</option>
+                                    <option value="ACTIVO" @selected(($defensor_inicial['modo'] ?? 'DIRECTO') === 'ACTIVO')>Activo propio existente en uso</option>
                                 </select>
                             </div>
 
                             <div>
-                                <label for="def-cargar-alt" class="etiqueta text-sm">Precargar desde alternativa</label>
+                                <label for="def-cargar-alt" class="etiqueta text-sm">Alternativa base cargada</label>
                                 <select id="def-cargar-alt" class="campo campo-compacto">
                                     <option value="">Escenario manual / Status quo</option>
                                     @foreach ($alternativas as $altOpt)
-                                        <option value="{{ $altOpt->id }}">{{ $altOpt->nombre }}</option>
+                                        <option value="{{ $altOpt->id }}" @selected(($defensor_inicial['alternativa_id'] ?? null) === $altOpt->id)>
+                                            {{ $altOpt->nombre }}
+                                        </option>
                                     @endforeach
                                 </select>
                             </div>
@@ -173,7 +178,7 @@
 
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <label for="def-p" class="etiqueta text-sm">Valor comercial actual (P_def)</label>
+                                <label for="def-p" class="etiqueta text-sm">Valor comercial actual</label>
                                 <div class="campo-unidad">
                                     <span>$</span>
                                     <input type="number" id="def-p" min="0" step="0.01"
@@ -183,7 +188,7 @@
                             </div>
 
                             <div>
-                                <label for="def-vs" class="etiqueta text-sm">Salvamento final (VS_def)</label>
+                                <label for="def-vs" class="etiqueta text-sm">Salvamento final estimado</label>
                                 <div class="campo-unidad">
                                     <span>$</span>
                                     <input type="number" id="def-vs" min="0" step="0.01"
@@ -193,7 +198,7 @@
                             </div>
 
                             <div>
-                                <label for="def-n" class="etiqueta text-sm">Vida restante (n_def)</label>
+                                <label for="def-n" class="etiqueta text-sm">Vida útil restante</label>
                                 <div class="campo-unidad">
                                     <input type="number" id="def-n" min="1" max="50"
                                            value="{{ $defensor_inicial['n'] }}"
@@ -203,7 +208,7 @@
                             </div>
 
                             <div>
-                                <label for="def-cao" class="etiqueta text-sm">Costo anual (CAO_def)</label>
+                                <label for="def-cao" class="etiqueta text-sm">Costo anual de operación (CAO)</label>
                                 <div class="campo-unidad">
                                     <span>$</span>
                                     <input type="number" id="def-cao" min="0" step="0.01"
@@ -231,7 +236,7 @@
                         Retador (nueva alternativa propuesta)
                     </legend>
                     <p class="clear-left pt-1 text-xs text-tinta-suave">
-                        VAR = -I_ret(A/P, i, n) + VS_ret(A/F, i, n) - CAO_ret + Ingresos_ret
+                        VAR = -I₀(A/P, i, n) + VS(A/F, i, n) - CAO + Ingresos
                     </p>
 
                     <div class="mt-5 space-y-4">
@@ -241,7 +246,7 @@
                                 <option value="">Edición personalizada</option>
                                 @foreach ($alternativas as $altOpt)
                                     <option value="{{ $altOpt->id }}" @selected(($retador_inicial['alternativa_id'] ?? null) === $altOpt->id)>
-                                        {{ $altOpt->nombre }} (I_0: ${{ number_format((float) $altOpt->inversion_inicial, 2) }})
+                                        {{ $altOpt->nombre }} (Inversión: ${{ number_format((float) $altOpt->inversion_inicial, 2) }})
                                     </option>
                                 @endforeach
                             </select>
@@ -254,7 +259,7 @@
 
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <label for="ret-p" class="etiqueta text-sm">Inversión inicial (I_ret)</label>
+                                <label for="ret-p" class="etiqueta text-sm">Inversión inicial</label>
                                 <div class="campo-unidad">
                                     <span>$</span>
                                     <input type="number" id="ret-p" min="0" step="0.01"
@@ -264,7 +269,7 @@
                             </div>
 
                             <div>
-                                <label for="ret-vs" class="etiqueta text-sm">Valor salvamento (VS_ret)</label>
+                                <label for="ret-vs" class="etiqueta text-sm">Valor de salvamento final</label>
                                 <div class="campo-unidad">
                                     <span>$</span>
                                     <input type="number" id="ret-vs" min="0" step="0.01"
@@ -274,7 +279,7 @@
                             </div>
 
                             <div>
-                                <label for="ret-n" class="etiqueta text-sm">Vida útil (n_ret)</label>
+                                <label for="ret-n" class="etiqueta text-sm">Vida útil estimada</label>
                                 <div class="campo-unidad">
                                     <input type="number" id="ret-n" min="1" max="50"
                                            value="{{ $retador_inicial['n'] }}"
@@ -284,7 +289,7 @@
                             </div>
 
                             <div>
-                                <label for="ret-cao" class="etiqueta text-sm">Costo operativo anual (CAO_ret)</label>
+                                <label for="ret-cao" class="etiqueta text-sm">Costo operativo anual (CAO)</label>
                                 <div class="campo-unidad">
                                     <span>$</span>
                                     <input type="number" id="ret-cao" min="0" step="0.01"
@@ -317,12 +322,12 @@
                     </h2>
                     <p class="mt-1 text-sm text-tinta-suave">
                         Determina el horizonte exacto de retiro <strong class="font-medium text-azul">k*</strong> que minimiza el Costo Anual Uniforme Equivalente total:
-                        <code class="rounded bg-blanco px-1.5 py-0.5 text-xs font-semibold text-azul">CAUE_k = P_0(A/P, i, k) - VS_k(A/F, i, k) + [Σ CAO_t(P/F, i, t)](A/P, i, k)</code>.
+                        <code class="rounded bg-blanco px-1.5 py-0.5 text-xs font-semibold text-azul">CAUE<sub>k</sub> = P<sub>0</sub>(A/P, i, k) - VS<sub>k</sub>(A/F, i, k) + [Σ CAO<sub>t</sub>(P/F, i, t)](A/P, i, k)</code>.
                     </p>
                 </div>
 
                 <div class="w-full sm:w-64">
-                    <label for="vida-cargar-alt" class="etiqueta text-sm">Precargar activo desde BD</label>
+                    <label for="vida-cargar-alt" class="etiqueta text-sm">Precargar activo registrado</label>
                     <select id="vida-cargar-alt" class="campo campo-compacto">
                         <option value="">Seleccionar alternativa...</option>
                         @foreach ($alternativas as $altOpt)
@@ -338,12 +343,12 @@
             <fieldset @guest disabled @endguest class="rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6">
                 <legend class="float-left w-full text-base font-semibold text-azul">Parámetros del activo y proyección de deterioro</legend>
                 <p class="clear-left pt-1 text-xs text-tinta-suave">
-                    Ajusta los parámetros globales para proyectar la serie o edita manualmente año por año los valores de mercado (VS_k) y mantenimiento (CAO_k) en la tabla inferior.
+                    Ajusta los parámetros globales para proyectar la serie o edita manualmente año por año el valor de mercado (VS<sub>k</sub>) y el costo anual de operación y mantenimiento (CAO<sub>k</sub>) en la tabla inferior.
                 </p>
 
                 <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
                     <div>
-                        <label for="vida-p0" class="etiqueta text-xs">Costo inicial (P_0)</label>
+                        <label for="vida-p0" class="etiqueta text-xs">Costo inicial (P<sub>0</sub>)</label>
                         <div class="campo-unidad">
                             <span>$</span>
                             <input type="number" id="vida-p0" min="0" step="0.01"
@@ -363,7 +368,7 @@
                     </div>
 
                     <div>
-                        <label for="vida-horizonte" class="etiqueta text-xs">Horizonte máx. (N)</label>
+                        <label for="vida-horizonte" class="etiqueta text-xs">Horizonte máximo (N)</label>
                         <div class="campo-unidad">
                             <input type="number" id="vida-horizonte" min="2" max="25"
                                    value="{{ $horizonte_vida_inicial }}"
@@ -373,7 +378,7 @@
                     </div>
 
                     <div>
-                        <label for="vida-cao-base" class="etiqueta text-xs">CAO Año 1</label>
+                        <label for="vida-cao-base" class="etiqueta text-xs">Costo operativo Año 1</label>
                         <div class="campo-unidad">
                             <span>$</span>
                             <input type="number" id="vida-cao-base" min="0" step="0.01"
@@ -383,7 +388,7 @@
                     </div>
 
                     <div>
-                        <label for="vida-dep-mercado" class="etiqueta text-xs">Caída anual VS</label>
+                        <label for="vida-dep-mercado" class="etiqueta text-xs">Caída anual de salvamento</label>
                         <div class="campo-unidad">
                             <input type="number" id="vida-dep-mercado" min="0" max="95" step="1"
                                    value="22"
@@ -417,7 +422,7 @@
                 </div>
 
                 <div class="bg-blanco px-5 py-5">
-                    <dt class="text-sm text-tinta-suave">Recup. capital CR(k*)</dt>
+                    <dt class="text-sm text-tinta-suave">Recuperación de capital CR(k*)</dt>
                     <dd id="vida-optimo-cr" class="mt-1 text-2xl font-semibold text-azul tabular-nums sm:text-3xl">
                         ${{ number_format((float) ($filaOptimaInicial['recuperacion_capital'] ?? 0), 2, '.', '') }}
                     </dd>
@@ -435,18 +440,18 @@
             <div class="rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6">
                 <div class="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <h3 class="text-base font-semibold text-azul">Curva de costo anual uniforme equivalente (CAUE_k)</h3>
+                        <h3 class="text-base font-semibold text-azul">Curva de costo anual uniforme equivalente (CAUE<sub>k</sub>)</h3>
                         <p class="text-xs text-tinta-suave">Interacción entre la caída del costo de capital y el incremento del mantenimiento acumulado.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-tinta-suave">
                         <span class="inline-flex items-center gap-1.5">
-                            <span class="inline-block h-2.5 w-2.5 rounded-full bg-azul"></span> CAUE Total (k)
+                            <span class="inline-block h-2.5 w-2.5 rounded-full bg-azul"></span> CAUE<sub>k</sub> total
                         </span>
                         <span class="inline-flex items-center gap-1.5">
-                            <span class="inline-block h-0.5 w-4 bg-tinta-suave"></span> Recup. Capital CR(k)
+                            <span class="inline-block h-0.5 w-4 bg-tinta-suave"></span> Recuperación de capital CR(k)
                         </span>
                         <span class="inline-flex items-center gap-1.5">
-                            <span class="inline-block h-0.5 w-4 bg-aqua-600"></span> CAO Equiv. (k)
+                            <span class="inline-block h-0.5 w-4 bg-aqua-600"></span> CAO equivalente (k)
                         </span>
                         <span class="inline-flex items-center gap-1.5">
                             <span class="inline-block h-3 w-3 rounded-full border-2 border-azul bg-aqua"></span> Óptimo k*
@@ -469,11 +474,11 @@
                     <thead class="border-b border-linea bg-neutro text-xs text-tinta-suave">
                         <tr>
                             <th scope="col" class="px-4 py-3 text-left font-medium">Año (k)</th>
-                            <th scope="col" class="w-44 px-3 py-3 font-medium">Valor mercado VS_k ($)</th>
-                            <th scope="col" class="w-44 px-3 py-3 font-medium">Costo operación CAO_k ($)</th>
-                            <th scope="col" class="px-4 py-3 font-medium">Recup. capital CR(k)</th>
-                            <th scope="col" class="px-4 py-3 font-medium">CAO equiv. anual</th>
-                            <th scope="col" class="px-4 py-3 pr-5 font-semibold text-azul">CAUE Total (k)</th>
+                            <th scope="col" class="w-44 px-3 py-3 font-medium">Valor de mercado VS<sub>k</sub> ($)</th>
+                            <th scope="col" class="w-44 px-3 py-3 font-medium">Costo de operación CAO<sub>k</sub> ($)</th>
+                            <th scope="col" class="px-4 py-3 font-medium">Recuperación de capital CR(k)</th>
+                            <th scope="col" class="px-4 py-3 font-medium">CAO equivalente anual</th>
+                            <th scope="col" class="px-4 py-3 pr-5 font-semibold text-azul">CAUE<sub>k</sub> total</th>
                         </tr>
                     </thead>
                     <tbody id="vida-tbody" class="divide-y divide-linea">

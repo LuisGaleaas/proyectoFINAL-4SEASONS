@@ -57,12 +57,12 @@ class IntegracionProyectoCompletoTest extends TestCase
         $this->post(route('login.post'), [
             'email' => $user->email,
             'password' => 'SecretoSeguro123!',
-        ])->assertRedirect(route('admin.index'));
+        ])->assertRedirect(route('inicio'));
 
         $this->assertAuthenticatedAs($user);
 
         // Logout
-        $this->post(route('logout'))->assertRedirect(route('inicio'));
+        $this->post(route('logout'))->assertRedirect(route('login'));
         $this->assertGuest();
     }
 
@@ -189,7 +189,7 @@ class IntegracionProyectoCompletoTest extends TestCase
         $this->post(route('admin.cuentas.store'), [
             'codigo' => '4101-E2E',
             'cuenta' => 'Ingresos por Ventas E2E',
-            'tipocuenta' => TipoCuenta::Ingresos->value,
+            'tipocuenta' => TipoCuenta::Ventas->value,
             'tiposaldo' => 'Acreedor',
             'saldo' => 0.00,
         ])->assertRedirect(route('admin.cuentas.index'));

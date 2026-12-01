@@ -129,13 +129,13 @@ document.addEventListener("DOMContentLoaded", function () {
                         <th scope="row" class="px-4 py-2.5 pl-5 font-semibold text-azul tabular-nums">Año ${anio}</th>
                         <td class="px-3 py-2.5">
                             <div class="campo-unidad">
-                                <input type="number" name="varianzas[${anio}][varianza_ingreso_pct]" step="0.01" min="-100" max="1000" value="${ingreso}" data-anio="${anio}" data-tipo="ingreso" aria-label="Varianza de ingreso año ${anio} en porcentaje" class="var-anio-input campo campo-compacto tabular-nums" />
+                                <input type="number" name="varianzas[${anio}][varianza_ingreso_pct]" step="any" min="-100" max="1000" value="${ingreso}" data-anio="${anio}" data-tipo="ingreso" aria-label="Varianza de ingreso año ${anio} en porcentaje" class="var-anio-input campo campo-compacto tabular-nums" />
                                 <span>%</span>
                             </div>
                         </td>
                         <td class="px-3 py-2.5">
                             <div class="campo-unidad">
-                                <input type="number" name="varianzas[${anio}][varianza_costo_pct]" step="0.01" min="-100" max="1000" value="${costo}" data-anio="${anio}" data-tipo="costo" aria-label="Varianza de costo año ${anio} en porcentaje" class="var-anio-input campo campo-compacto tabular-nums" />
+                                <input type="number" name="varianzas[${anio}][varianza_costo_pct]" step="any" min="-100" max="1000" value="${costo}" data-anio="${anio}" data-tipo="costo" aria-label="Varianza de costo año ${anio} en porcentaje" class="var-anio-input campo campo-compacto tabular-nums" />
                                 <span>%</span>
                             </div>
                         </td>
