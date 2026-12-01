@@ -60,12 +60,6 @@
                              Reemplazo y vida económica
                             </a>
                         </li>
-                        <li>
-                            <a href="{{ route('inicio') }}#metodologia"
-                               class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul">
-                                Metodología
-                            </a>
-                        </li>
                     @endif
 
                     @if ($verContabilidad)

@@ -14,7 +14,6 @@
                 Sistema de evaluación económica y contable de inversiones: una herramienta automatizada de apoyo a la toma de decisiones que compara las alternativas de inversión de 4Seasons de forma automatizada, auditable y trazable.
             </p>
             <div class="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4">
-                {{-- Pendiente de migrar: vista dashboard de Django --}}
                 <a href="{{ url('/dashboard') }}"
                    class="inline-flex min-h-12 items-center justify-center rounded-marca-sm bg-aqua px-6 text-base font-medium text-azul-900 transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:bg-aqua-600 active:translate-y-px">
                     Ir al tablero de evaluación

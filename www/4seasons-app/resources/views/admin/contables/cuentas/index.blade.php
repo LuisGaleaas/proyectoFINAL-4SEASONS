@@ -20,17 +20,6 @@
     @endphp
 
     <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
-        @if ($puedeEditar)
-            <a href="{{ route('admin.index') }}" class="btn btn-fantasma btn-chico -ml-3">
-                <x-icono nombre="flecha-izq" class="size-4" />
-                Volver al panel
-            </a>
-        @else
-            <a href="{{ route('inicio') }}" class="btn btn-fantasma btn-chico -ml-3">
-                <x-icono nombre="flecha-izq" class="size-4" />
-                Volver al inicio
-            </a>
-        @endif
 
         <div class="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-linea pb-8">
             <div class="min-w-0 max-w-2xl">
