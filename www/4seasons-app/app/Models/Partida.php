@@ -60,4 +60,10 @@ class Partida extends Model
             get: fn (): bool => abs($this->total_cargo - $this->total_abono) == 0.00
         );
     }
+    public function evidenciaDocumentoRuta(string $numeroDocumento){
+
+    }
+    public function evidenciaDocumentoSave(string $numeroDocumento){
+
+    }
 }
