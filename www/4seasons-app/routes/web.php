@@ -86,10 +86,5 @@ Route::middleware(['auth', 'prevent-back-history'])->prefix('admin')->name('admi
         Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])->name('estados-financieros.index');
         Route::get('/estados-financieros/exportar-excel', [EstadoFinancieroController::class, 'exportarExcel'])->name('estados-financieros.excel');
         Route::get('/estados-financieros/exportar-csv', [EstadoFinancieroController::class, 'exportarCsv'])->name('estados-financieros.csv');
-
-        Route::get('/importacion-contable', [ImportacionContableController::class, 'index'])->name('importacion.index');
-        Route::post('/importacion-contable/cuentas', [ImportacionContableController::class, 'importarCuentas'])->name('importacion.cuentas');
-        Route::post('/importacion-contable/partidas', [ImportacionContableController::class, 'importarPartidas'])->name('importacion.partidas');
-        Route::get('/importacion-contable/plantilla/{tipo}', [ImportacionContableController::class, 'descargarPlantilla'])->name('importacion.plantilla');
     });
 });
