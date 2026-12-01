@@ -6,9 +6,14 @@ use App\Enums\TipoCuenta;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CuentaRequest;
 use App\Models\Cuenta;
+use App\Services\ImportacionContableService;
+use App\Services\ImportacionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class CuentaController extends Controller
 {
@@ -38,6 +43,63 @@ class CuentaController extends Controller
         Cuenta::create($request->validated());
 
         return redirect()->route('admin.cuentas.index')->with('status', 'Cuenta registrada correctamente.');
+    }
+
+    /**
+     * Importa (crea o actualiza) cuentas desde el formato Excel oficial o un CSV.
+     */
+
+    //Metodo para importar las cuentas desde formato excel o csv
+    public function importar(Request $request, ImportacionContableService $importador): RedirectResponse
+    {
+        $request->validate(
+            ['archivo' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120']],
+            [
+                'archivo.required' => 'Selecciona un archivo .xlsx o .csv.',
+                'archivo.mimes' => 'El archivo debe ser Excel (.xlsx) o CSV (.csv).',
+                'archivo.max' => 'El archivo no puede pesar más de 5 MB.',
+            ],
+            ['archivo' => 'archivo']
+        );
+
+        try {
+            $resultado = $importador->importarCuentas($request->file('archivo'));
+        } catch (ImportacionException $e) {
+            return redirect()->route('admin.cuentas.index')->withErrors(['archivo' => $e->errores()]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return redirect()->route('admin.cuentas.index')->withErrors(['archivo' => 'No se pudo leer el archivo. Verifica que use el formato de catálogo de cuentas.']);
+        }
+
+        $partes = [];
+        if ($resultado['creadas'] > 0) {
+            $partes[] = $resultado['creadas'] . ($resultado['creadas'] === 1 ? ' cuenta nueva' : ' cuentas nuevas');
+        }
+        if ($resultado['actualizadas'] > 0) {
+            $partes[] = $resultado['actualizadas'] . ($resultado['actualizadas'] === 1 ? ' cuenta actualizada' : ' cuentas actualizadas');
+        }
+
+        return redirect()->route('admin.cuentas.index')->with('status', 'Importación completada: ' . implode(' y ', $partes) . '.');
+    }
+
+    //Metodo para descargar el formato para importar las cuentas
+    public function formato(string $formato): BinaryFileResponse|StreamedResponse
+    {
+        if ($formato === 'xlsx') {
+            return response()->download(
+                resource_path('plantillas/FormatoCatalogoCuentas.xlsx'),
+                'FormatoCatalogoCuentas.xlsx',
+                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+            );
+        }
+
+        return response()->streamDownload(function () {
+            $salida = fopen('php://output', 'w');
+            fwrite($salida, "\xEF\xBB\xBF"); // BOM para que Excel lea las tildes
+            fputcsv($salida, ImportacionContableService::ENCABEZADOS_FORMATO_CUENTAS, ',', '"', '');
+            fclose($salida);
+        }, 'FormatoCatalogoCuentas.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function show(Cuenta $cuenta): View

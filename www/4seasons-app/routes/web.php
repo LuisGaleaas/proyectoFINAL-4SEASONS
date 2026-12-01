@@ -68,6 +68,8 @@ Route::middleware(['auth', 'prevent-back-history'])->prefix('admin')->name('admi
         Route::get('/cuentas', [CuentaController::class, 'index'])->name('cuentas.index');
         Route::get('/cuentas/create', [CuentaController::class, 'create'])->name('cuentas.create');
         Route::post('/cuentas', [CuentaController::class, 'store'])->name('cuentas.store');
+        Route::post('/cuentas/importar', [CuentaController::class, 'importar'])->name('cuentas.importar');
+        Route::get('/cuentas/importar/formato/{formato}', [CuentaController::class, 'formato'])->whereIn('formato', ['xlsx', 'csv'])->name('cuentas.formato');
         Route::get('/cuentas/{cuenta}', [CuentaController::class, 'show'])->name('cuentas.show');
         Route::get('/cuentas/{cuenta}/edit', [CuentaController::class, 'edit'])->name('cuentas.edit');
         Route::put('/cuentas/{cuenta}', [CuentaController::class, 'update'])->name('cuentas.update');

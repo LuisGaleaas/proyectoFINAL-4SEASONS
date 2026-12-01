@@ -32,12 +32,133 @@
             </div>
 
             @if ($puedeEditar)
-                <a href="{{ route('admin.cuentas.create') }}" class="btn btn-primario">
-                    <x-icono nombre="mas" class="size-5" />
-                    Nueva cuenta
-                </a>
+                <div class="flex flex-wrap gap-3">
+                    <button type="button" id="btn-importar" class="btn btn-secundario"
+                            aria-controls="panel-importar"
+                            aria-expanded="{{ $errors->has('archivo') ? 'true' : 'false' }}">
+                        <x-icono nombre="subir" class="size-5" />
+                        Importar cuentas
+                    </button>
+
+                    <a href="{{ route('admin.cuentas.create') }}" class="btn btn-primario">
+                        <x-icono nombre="mas" class="size-5" />
+                        Nueva cuenta
+                    </a>
+                </div>
             @endif
         </div>
+
+        @if ($puedeEditar)
+            {{-- Importación masiva desde el formato Excel o CSV --}}
+            <section id="panel-importar" aria-labelledby="titulo-importar"
+                     class="mt-6 rounded-marca border border-linea bg-blanco p-5 sm:p-6"
+                     @unless ($errors->has('archivo')) hidden @endunless>
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div class="min-w-0 max-w-2xl">
+                        <h2 id="titulo-importar" class="text-lg font-semibold text-azul">Importar cuentas desde Excel o CSV</h2>
+                        <p class="mt-1 text-[15px] leading-relaxed text-tinta-suave">
+                            Descarga el formato, llena una cuenta por fila y súbelo. Si el código ya existe la cuenta se
+                            actualiza; si no, se crea. Si alguna fila tiene errores no se guarda ninguna.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <a href="{{ route('admin.cuentas.formato', 'xlsx') }}" class="btn btn-secundario btn-chico">
+                            <x-icono nombre="flecha-abajo" class="size-4" />
+                            Formato Excel
+                        </a>
+                        <a href="{{ route('admin.cuentas.formato', 'csv') }}" class="btn btn-secundario btn-chico">
+                            <x-icono nombre="flecha-abajo" class="size-4" />
+                            Formato CSV
+                        </a>
+                    </div>
+                </div>
+
+                <div class="mt-5 overflow-x-auto rounded-marca-sm border border-linea">
+                    <table class="w-full min-w-[36rem] border-collapse text-left text-sm">
+                        <caption class="sr-only">Columnas del formato de importación</caption>
+                        <thead class="border-b border-linea bg-neutro/50 text-tinta-suave">
+                            <tr>
+                                <th scope="col" class="px-4 py-2.5 font-medium">Columna</th>
+                                <th scope="col" class="px-4 py-2.5 font-medium">Valores aceptados</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-linea">
+                            <tr>
+                                <th scope="row" class="px-4 py-2.5 font-medium text-azul">Código</th>
+                                <td class="px-4 py-2.5 text-tinta-suave">Obligatorio, único, hasta 50 caracteres. Ej. 1101</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="px-4 py-2.5 font-medium text-azul">Nombre de cuenta</th>
+                                <td class="px-4 py-2.5 text-tinta-suave">Obligatorio, hasta 150 caracteres</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="px-4 py-2.5 font-medium text-azul">Tipo de cuenta</th>
+                                <td class="px-4 py-2.5 text-tinta-suave">{{ implode(', ', \App\Enums\TipoCuenta::valores()) }}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="px-4 py-2.5 font-medium text-azul">Naturaleza de cuenta</th>
+                                <td class="px-4 py-2.5 text-tinta-suave">{{ implode(' o ', \App\Models\Cuenta::TIPOS_SALDO) }}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="px-4 py-2.5 font-medium text-azul">Saldo Inicial</th>
+                                <td class="px-4 py-2.5 text-tinta-suave">Número mayor o igual a 0. Si se deja vacío se toma 0.00</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                @if ($errors->has('archivo'))
+                    <div role="alert" class="aviso mt-5 bg-peligro-100 text-peligro">
+                        <x-icono nombre="alerta" class="mt-0.5 size-5 shrink-0" />
+                        <div class="min-w-0">
+                            <p class="font-medium">No se importó ninguna cuenta. Corrige el archivo y vuelve a subirlo:</p>
+                            <ul class="mt-1.5 list-disc space-y-1 pl-5 text-sm">
+                                @foreach ($errors->get('archivo') as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('admin.cuentas.importar') }}" enctype="multipart/form-data"
+                      id="form-importar" class="mt-5">
+                    @csrf
+
+                    <input type="file"
+                           id="archivo"
+                           name="archivo"
+                           required
+                           accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                           @error('archivo') aria-invalid="true" @enderror
+                           class="peer sr-only" />
+                    <label for="archivo"
+                           class="flex min-h-20 w-full cursor-pointer items-center gap-4 rounded-marca border border-dashed {{ $errors->has('archivo') ? 'border-peligro' : 'border-azul/35' }} bg-neutro/50 px-5 py-4 text-azul transition-[border-color,background-color] duration-150 hover:border-aqua-600 hover:bg-aqua-100/40 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-azul">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-marca-sm bg-blanco text-aqua-600">
+                            <x-icono nombre="subir" class="size-5" />
+                        </span>
+                        <span id="archivo-nombre" class="min-w-0 flex-1 truncate text-[15px] font-medium"
+                              data-vacio="Haz clic aquí para elegir el archivo .xlsx o .csv">
+                            Haz clic aquí para elegir el archivo .xlsx o .csv
+                        </span>
+                        <span class="hidden shrink-0 text-sm font-medium text-tinta-suave underline decoration-aqua decoration-2 underline-offset-4 sm:inline">
+                            Examinar
+                        </span>
+                    </label>
+
+                    <div class="mt-4 flex flex-wrap justify-end gap-3">
+                        <button type="button" id="btn-cancelar-importar" class="btn btn-fantasma">
+                            Cancelar
+                        </button>
+                        <button type="submit" id="btn-enviar-importar" class="btn btn-primario">
+                            <x-icono nombre="subir" class="size-5" />
+                            Importar cuentas
+                        </button>
+                    </div>
+                </form>
+            </section>
+        @endif
 
         @if (session('status'))
             <div role="status" class="aviso mt-6 bg-exito-100 font-medium text-exito">
@@ -194,5 +315,9 @@
 
     @if ($cuentas->isNotEmpty())
         <script src="{{ asset('js/admin/contables/cuentas.js') }}" defer></script>
+    @endif
+
+    @if ($puedeEditar)
+        <script src="{{ asset('js/admin/contables/cuentas-importar.js') }}" defer></script>
     @endif
 @endsection

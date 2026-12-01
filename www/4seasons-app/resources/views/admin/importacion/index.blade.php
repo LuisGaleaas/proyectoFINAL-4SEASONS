@@ -38,7 +38,7 @@
         @endif
 
         <div class="grid gap-8 md:grid-cols-2">
-            {{-- Tarjeta 1: Importar Catálogo de Cuentas --}}
+            {{-- Importar Catálogo de Cuentas --}}
             <section class="flex flex-col justify-between rounded-marca border border-linea bg-blanco p-6 shadow-xs">
                 <div>
                     <div class="flex items-center justify-between">
@@ -50,8 +50,13 @@
                     </div>
                     <h2 class="mt-3 text-lg font-semibold text-azul">Importar Catálogo de Cuentas</h2>
                     <p class="mt-1 text-xs leading-relaxed text-tinta-suave">
-                        Columnas requeridas: <code class="rounded bg-neutro px-1 text-azul">codigo, cuenta, saldo, tipocuenta, tiposaldo</code>.
+                        Columnas: <code class="rounded bg-neutro px-1 text-azul">Código, Nombre de cuenta, Tipo de cuenta, Naturaleza de cuenta, Saldo Inicial</code>
+                        (también se aceptan <code class="rounded bg-neutro px-1 text-azul">codigo, cuenta, saldo, tipocuenta, tiposaldo</code>).
                     </p>
+                    <a href="{{ route('admin.cuentas.formato', 'xlsx') }}"
+                       class="mt-2 inline-block text-xs font-medium text-aqua-600 underline hover:text-azul">
+                        ⬇ Descargar formato Excel (.xlsx)
+                    </a>
                 </div>
 
                 <form method="POST" action="{{ route('admin.importacion.cuentas') }}" enctype="multipart/form-data" class="mt-6 space-y-4">
@@ -73,14 +78,14 @@
                 </form>
             </section>
 
-            {{-- Tarjeta 2: Importar Partidas Contables --}}
+            {{-- Importar Partidas Contables --}}
             <section class="flex flex-col justify-between rounded-marca border border-linea bg-blanco p-6 shadow-xs">
                 <div>
                     <div class="flex items-center justify-between">
                         <span class="rounded bg-aqua px-2.5 py-0.5 text-xs font-semibold text-azul-900">Paso 2</span>
                         <a href="{{ route('admin.importacion.plantilla', 'partidas') }}"
                            class="text-xs font-medium text-aqua-600 underline hover:text-azul">
-                            ⬇ Descargar plantilla CSV
+                            Descargar plantilla CSV
                         </a>
                     </div>
                     <h2 class="mt-3 text-lg font-semibold text-azul">Importar Partidas Contables</h2>
