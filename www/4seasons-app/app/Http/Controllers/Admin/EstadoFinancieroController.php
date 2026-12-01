@@ -332,7 +332,8 @@ class EstadoFinancieroController extends Controller
                 ['Método Directo', 'EFECTIVO Y EQUIVALENTES AL FINAL DEL PERÍODO', (float) $flu['efectivo_final']],
                 ['Método Indirecto', 'Resultado neto del período', (float) $flu['indirecto']['resultado_periodo']],
                 ['Método Indirecto', '(+) Depreciación del período', (float) $flu['indirecto']['depreciacion']],
-                ['Método Indirecto', 'Disminución (aumento) en inventarios (1104)', (float) $flu['indirecto']['variacion_inventario']],
+                ['Método Indirecto', 'Disminución (aumento) en inventarios (1103)', (float) $flu['indirecto']['variacion_inventario']],
+                ['Método Indirecto', 'Disminución (aumento) en otros activos corrientes', (float) $flu['indirecto']['variacion_otros_activos']],
                 ['Método Indirecto', 'Aumento (disminución) en pasivos operativos', (float) $flu['indirecto']['variacion_pasivo_corriente']],
                 ['Método Indirecto', 'Flujo neto de operación conciliado', (float) $flu['flujo_operacion']],
             ];

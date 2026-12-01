@@ -4,10 +4,6 @@ namespace App\Services;
 
 use RuntimeException;
 
-/**
- * Error de importación con la lista completa de problemas encontrados
- * (uno por fila), para mostrarlos todos al usuario de una sola vez.
- */
 class ImportacionException extends RuntimeException
 {
     /**
