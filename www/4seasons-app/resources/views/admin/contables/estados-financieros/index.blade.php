@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', '4Seasons | Estados Financieros')
+@section('title', '4Seasons | Estados financieros')
 
 @section('content')
     @php
@@ -8,551 +8,537 @@
         $pat = $estados['patrimonio'];
         $bal = $estados['balance'];
         $flu = $estados['flujos'];
+
+        $prefijoRuta = request()->routeIs('public.*') ? 'public' : 'admin';
+        $nombreEmpresa = $empresa->nombre ?? '4Seasons';
+
+        $fmt = fn (string $f) => \Illuminate\Support\Carbon::parse($f)->format('d/m/Y');
+        $inicio = $fmt($estados['fecha_inicio']);
+        $corte = $fmt($estados['fecha_corte']);
+
+        // Montos: negativos con signo, egresos entre paréntesis
+        $dinero = fn (float|int $v): string => ($v < 0 ? '-$' : '$') . number_format(abs($v), 2);
+        $egreso = fn (float|int $v): string => '($' . number_format(abs($v), 2) . ')';
+        $tono = fn (float|int $v): string => $v < 0 ? 'text-peligro' : '';
+
+        $parametrosExport = ['fecha_inicio' => $estados['fecha_inicio'], 'fecha_corte' => $estados['fecha_corte']];
+        $urlExcel = route($prefijoRuta . '.estados-financieros.excel', $parametrosExport + ['estado' => 'todos']);
+        $urlCsv = route($prefijoRuta . '.estados-financieros.csv', $parametrosExport + ['estado' => 'todos']);
+
+        $pestanas = [
+            'todos' => 'Los 4 estados',
+            'resultados' => 'Resultados',
+            'patrimonio' => 'Cambios en el patrimonio',
+            'balance' => 'Situación financiera',
+            'flujos' => 'Flujos de efectivo',
+        ];
     @endphp
 
     @vite('resources/css/admin/estados-financieros.css')
 
-    <div class="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
+
         {{-- Encabezado institucional exclusivo para impresión / PDF --}}
         <div class="mb-6 hidden items-center justify-between border-b-2 border-azul pb-4 print:flex">
             <div class="flex items-center gap-4">
-                <img src="{{ asset('images/marca/4seasons-logo.svg') }}"
-                     alt="4Seasons"
-                     class="logo-print h-12 w-auto" />
+                <img src="{{ asset('images/marca/4seasons-logo.svg') }}" alt="4Seasons" class="logo-print h-12 w-auto" />
                 <div>
-                    <h2 class="text-xl font-bold text-azul">
-                        {{ $empresa->nombre ?? '4Seasons' }}
-                    </h2>
+                    <h2 class="text-xl font-bold text-azul">{{ $nombreEmpresa }}</h2>
                     <p class="text-xs text-tinta-suave">
                         {{ $empresa->giro ?? 'Comercialización de prendas de vestir y accesorios' }}
                     </p>
                 </div>
             </div>
             <div class="text-right text-xs text-azul">
-                <p class="font-semibold">Estados Financieros Básicos</p>
-                <p>
-                    Período: <strong>{{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}</strong>
-                    al <strong>{{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }}</strong>
-                </p>
-                <p>Moneda: Dólares (USD)</p>
+                <p class="font-semibold">Estados financieros básicos</p>
+                <p>Período: <strong>{{ $inicio }}</strong> al <strong>{{ $corte }}</strong></p>
+                <p>Moneda: dólares (USD)</p>
             </div>
         </div>
 
         {{-- Encabezado en pantalla --}}
-        <div class="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-linea pb-6 print:hidden">
-            <div>
-                <h1 class="mt-1 text-3xl font-semibold tracking-[-0.02em] text-azul">
-                    {{ $empresa->nombre ?? '4Seasons' }}: Estados Financieros
+        <div class="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-linea pb-8 print:hidden">
+            <div class="min-w-0 max-w-2xl">
+                <h1 class="text-3xl leading-tight font-semibold tracking-[-0.02em] text-azul sm:text-4xl">
+                    Estados financieros
                 </h1>
-                <p class="mt-1 text-sm text-tinta-suave">
-                    Cifras expresadas en Dólares de los Estados Unidos de América (USD) 
-                </p>
-                <p class="mt-1 text-sm text-tinta-suave">
-                    Período del
-                    <strong class="text-azul">{{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}</strong>
-                    al
-                    <strong class="text-azul">{{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }}</strong>
-                    ({{ $estados['total_partidas'] }} partidas en el rango)
+                <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
+                    {{ $nombreEmpresa }}: resultados, patrimonio, situación financiera y flujos de efectivo, con cifras en dólares (USD).
                 </p>
             </div>
 
-            {{-- Filtro por rango de fechas y botones de exportación --}}
-            <div class="flex flex-wrap items-end gap-2.5">
-                <form method="GET" action="{{ route('admin.estados-financieros.index') }}" class="flex flex-wrap items-end gap-2">
-                    <div>
-                        <label for="fecha_inicio" class="mb-1 block text-xs font-medium text-tinta-suave">
-                            Fecha de inicio
-                        </label>
-                        <input type="date"
-                               id="fecha_inicio"
-                               name="fecha_inicio"
-                               value="{{ $estados['fecha_inicio'] }}"
-                               class="h-10 rounded-marca-sm border border-linea bg-blanco px-3 text-sm text-azul focus:border-aqua focus:outline-none" />
-                    </div>
-                    <div>
-                        <label for="fecha_corte" class="mb-1 block text-xs font-medium text-tinta-suave">
-                            Fecha de fin (corte)
-                        </label>
-                        <input type="date"
-                               id="fecha_corte"
-                               name="fecha_corte"
-                               value="{{ $estados['fecha_corte'] }}"
-                               class="h-10 rounded-marca-sm border border-linea bg-blanco px-3 text-sm text-azul focus:border-aqua focus:outline-none" />
-                    </div>
-                    <button type="submit"
-                            class="h-10 cursor-pointer rounded-marca-sm bg-azul px-4 text-sm font-medium text-blanco hover:bg-azul-700">
-                        Filtrar
-                    </button>
-                </form>
-
-                <a id="btn-export-excel"
-                   href="{{ route('admin.estados-financieros.excel', ['fecha_inicio' => $estados['fecha_inicio'], 'fecha_corte' => $estados['fecha_corte'], 'estado' => 'todos']) }}"
-                   class="inline-flex h-10 items-center gap-1.5 rounded-marca-sm border border-emerald-700/40 bg-emerald-50 px-3.5 text-sm font-medium text-emerald-800 transition hover:bg-emerald-100">
-                    Excel (.xlsx)
+            <div class="flex flex-wrap gap-3">
+                <a id="btn-export-excel" href="{{ $urlExcel }}" data-base-url="{{ $urlExcel }}" class="btn btn-secundario">
+                    <x-icono nombre="flecha-abajo" class="size-5" />
+                    Excel
                 </a>
-
-                <a id="btn-export-csv"
-                   href="{{ route('admin.estados-financieros.csv', ['fecha_inicio' => $estados['fecha_inicio'], 'fecha_corte' => $estados['fecha_corte'], 'estado' => 'todos']) }}"
-                   class="inline-flex h-10 items-center gap-1.5 rounded-marca-sm border border-emerald-700/40 bg-emerald-50 px-3.5 text-sm font-medium text-emerald-800 transition hover:bg-emerald-100">
+                <a id="btn-export-csv" href="{{ $urlCsv }}" data-base-url="{{ $urlCsv }}" class="btn btn-secundario">
+                    <x-icono nombre="flecha-abajo" class="size-5" />
                     CSV
                 </a>
-
-                <button type="button"
-                        onclick="window.print()"
-                        class="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-marca-sm border border-azul/30 bg-blanco px-3.5 text-sm font-medium text-azul transition hover:border-azul">
+                <button type="button" onclick="window.print()" class="btn btn-secundario">
+                    <x-icono nombre="imprimir" class="size-5" />
                     Imprimir / PDF
                 </button>
             </div>
         </div>
 
-        {{-- Resumen ejecutivo de cuadre contable --}}
-        <div class="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div class="rounded-marca border border-linea bg-blanco p-4">
-                <span class="text-xs font-medium text-tinta-suave">Resultado del Período</span>
-                <p class="mt-1 text-xl font-semibold tabular-nums {{ $res['resultado_periodo'] >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
-                    {{ $res['resultado_periodo'] < 0 ? '-$' . number_format(abs($res['resultado_periodo']), 2) : '$' . number_format($res['resultado_periodo'], 2) }}
+        {{-- Filtro por rango de fechas --}}
+        <form method="GET" action="{{ url()->current() }}" aria-labelledby="titulo-filtro-periodo"
+              class="mt-8 rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6 print:hidden">
+            <h2 id="titulo-filtro-periodo" class="text-base font-semibold text-azul">Período</h2>
+            <p class="mt-1 text-sm text-tinta-suave">
+                Resultados, patrimonio y flujos cubren el rango elegido; la situación financiera muestra los saldos acumulados a la fecha de corte.
+            </p>
+
+            <div class="mt-4 flex flex-wrap items-end gap-3">
+                <div class="w-full sm:w-48">
+                    <label for="fecha_inicio" class="etiqueta">Desde</label>
+                    <input type="date" id="fecha_inicio" name="fecha_inicio"
+                           value="{{ $estados['fecha_inicio'] }}"
+                           max="{{ $estados['fecha_corte'] }}"
+                           class="campo tabular-nums" />
+                </div>
+
+                <div class="w-full sm:w-48">
+                    <label for="fecha_corte" class="etiqueta">Hasta (corte)</label>
+                    <input type="date" id="fecha_corte" name="fecha_corte"
+                           value="{{ $estados['fecha_corte'] }}"
+                           min="{{ $estados['fecha_inicio'] }}"
+                           class="campo tabular-nums" />
+                </div>
+
+                <button type="submit" class="btn btn-primario">Aplicar filtro</button>
+            </div>
+        </form>
+
+        <p role="status" class="mt-4 text-[15px] text-tinta-suave print:hidden">
+            {{ $estados['total_partidas'] }} {{ $estados['total_partidas'] === 1 ? 'partida' : 'partidas' }}
+            del {{ $inicio }} al {{ $corte }}
+        </p>
+
+        @if ($estados['total_partidas'] === 0)
+            <div role="alert" class="aviso mt-4 bg-aviso-100 text-aviso print:hidden">
+                <x-icono nombre="alerta" class="mt-0.5 size-5" />
+                <p>No hay partidas en este rango. Los estados solo muestran los saldos iniciales del catálogo.</p>
+            </div>
+        @endif
+
+        {{-- Indicadores del período --}}
+        <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="rounded-marca border border-linea bg-blanco p-5">
+                <p class="text-sm text-tinta-suave">{{ $res['resultado_periodo'] >= 0 ? 'Utilidad del período' : 'Pérdida del período' }}</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums {{ $res['resultado_periodo'] < 0 ? 'text-peligro' : 'text-exito' }}">
+                    {{ $dinero($res['resultado_periodo']) }}
                 </p>
             </div>
 
-            <div class="rounded-marca border border-linea bg-blanco p-4">
-                <span class="text-xs font-medium text-tinta-suave">Total Activos al Cierre</span>
-                <p class="mt-1 text-xl font-semibold text-azul tabular-nums">
-                    ${{ number_format($bal['total_activo'], 2) }}
-                </p>
+            <div class="rounded-marca border border-linea bg-blanco p-5">
+                <p class="text-sm text-tinta-suave">Total activos al cierre</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums text-azul">{{ $dinero($bal['total_activo']) }}</p>
             </div>
 
-            <div class="rounded-marca border border-linea bg-blanco p-4">
-                <span class="text-xs font-medium text-tinta-suave">Patrimonio Neto Final</span>
-                <p class="mt-1 text-xl font-semibold text-azul tabular-nums">
-                    ${{ number_format($pat['patrimonio_final'], 2) }}
-                </p>
+            <div class="rounded-marca border border-linea bg-blanco p-5">
+                <p class="text-sm text-tinta-suave">Patrimonio neto final</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums text-azul">{{ $dinero($pat['patrimonio_final']) }}</p>
             </div>
 
-            <div class="rounded-marca border border-linea bg-blanco p-4">
-                <span class="text-xs font-medium text-tinta-suave">Efectivo al Cierre (1101)</span>
-                <p class="mt-1 text-xl font-semibold text-aqua-600 tabular-nums">
-                    ${{ number_format($flu['efectivo_final'], 2) }}
-                </p>
+            <div class="rounded-marca border border-linea bg-blanco p-5">
+                <p class="text-sm text-tinta-suave">Efectivo al cierre</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums text-azul">{{ $dinero($flu['efectivo_final']) }}</p>
             </div>
         </div>
 
-        {{-- Navegación por pestañas --}}
-        <div class="mb-6 flex flex-wrap gap-2 border-b border-linea pb-3 print:hidden" role="tablist">
-            <button type="button" data-ef-tab="todos"
-                    class="ef-tab-btn cursor-pointer rounded-marca-sm bg-azul px-4 py-2 text-xs font-semibold text-blanco">
-                Ver los 4 Estados
-            </button>
-            <button type="button" data-ef-tab="resultados"
-                    class="ef-tab-btn cursor-pointer rounded-marca-sm border border-linea bg-blanco px-4 py-2 text-xs font-medium text-azul hover:border-azul">
-                Estado de Resultados
-            </button>
-            <button type="button" data-ef-tab="patrimonio"
-                    class="ef-tab-btn cursor-pointer rounded-marca-sm border border-linea bg-blanco px-4 py-2 text-xs font-medium text-azul hover:border-azul">
-                Cambios en el Patrimonio
-            </button>
-            <button type="button" data-ef-tab="balance"
-                    class="ef-tab-btn cursor-pointer rounded-marca-sm border border-linea bg-blanco px-4 py-2 text-xs font-medium text-azul hover:border-azul">
-                Situación Financiera
-            </button>
-            <button type="button" data-ef-tab="flujos"
-                    class="ef-tab-btn cursor-pointer rounded-marca-sm border border-linea bg-blanco px-4 py-2 text-xs font-medium text-azul hover:border-azul">
-                Flujos de Efectivo
-            </button>
+        {{-- Selector de estado --}}
+        <div role="tablist" aria-label="Estado financiero a mostrar"
+             class="mt-8 flex flex-wrap gap-2 border-b border-linea pb-4 print:hidden">
+            @foreach ($pestanas as $clave => $texto)
+                <button type="button" role="tab" data-ef-tab="{{ $clave }}"
+                        aria-selected="{{ $loop->first ? 'true' : 'false' }}"
+                        class="ef-tab-btn btn btn-chico border border-linea bg-blanco text-azul hover:border-azul aria-selected:border-azul aria-selected:bg-azul aria-selected:text-blanco">
+                    {{ $texto }}
+                </button>
+            @endforeach
         </div>
 
-        <div class="space-y-10">
-            {{-- ESTADO DE RESULTADOS INTEGRAL --}}
-            <section data-ef-panel="resultados" class="overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs">
-                <header class="bg-azul px-6 py-4 text-blanco">
-                    <h2 class="text-lg font-semibold">Estado de Resultados Integral</h2>
-                    <p class="text-xs text-azul-100">
-                        Del {{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}
-                        al {{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }} (USD)
-                    </p>
+        <div class="mt-6 space-y-6">
+
+            {{-- ESTADO DE RESULTADOS --}}
+            <article data-ef-panel="resultados" aria-labelledby="titulo-resultados"
+                     class="overflow-hidden rounded-marca border border-linea bg-blanco">
+                <header class="border-b border-linea px-5 py-4">
+                    <h2 id="titulo-resultados" class="text-lg font-semibold text-azul">Estado de resultados integral</h2>
+                    <p class="mt-1 text-[15px] text-tinta-suave tabular-nums">Del {{ $inicio }} al {{ $corte }} (USD)</p>
                 </header>
 
-                <div class="p-6">
-                    <table class="w-full border-collapse text-sm tabular-nums">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[32rem] border-collapse text-left text-[15px] tabular-nums">
+                        <caption class="sr-only">Estado de resultados del {{ $inicio }} al {{ $corte }}</caption>
                         <tbody class="divide-y divide-linea">
-                            <tr class="bg-neutro/60 font-semibold text-azul">
-                                <td colspan="3" class="px-3 py-2">VENTAS DE ACTIVIDADES ORDINARIAS</td>
+                            <tr class="bg-neutro/60">
+                                <th scope="colgroup" colspan="3" class="px-5 py-2.5 text-sm font-semibold text-azul">Ventas</th>
                             </tr>
                             @foreach ($res['ventas'] as $cuenta)
                                 <tr>
-                                    <td class="w-24 px-3 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
-                                    <td class="px-3 py-2">{{ $cuenta['cuenta'] }}</td>
-                                    <td class="px-3 py-2 text-right">${{ number_format($cuenta['movimiento_periodo'], 2) }}</td>
+                                    <td class="w-28 px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $cuenta['codigo'] }}</td>
+                                    <td class="px-5 py-3">{{ $cuenta['cuenta'] }}</td>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($cuenta['movimiento_periodo']) }}</td>
                                 </tr>
                             @endforeach
                             <tr class="font-semibold text-azul">
-                                <td colspan="2" class="px-3 py-2">Total Ventas Ordinarios</td>
-                                <td class="px-3 py-2 text-right">${{ number_format($res['total_ventas'], 2) }}</td>
+                                <th scope="row" colspan="2" class="px-5 py-3 text-left">Total ventas</th>
+                                <td class="px-5 py-3 text-right">{{ $dinero($res['total_ventas']) }}</td>
                             </tr>
 
-                            <tr class="bg-neutro/60 font-semibold text-azul">
-                                <td colspan="3" class="px-3 py-2">(-) COSTO DE VENTAS</td>
+                            <tr class="bg-neutro/60">
+                                <th scope="colgroup" colspan="3" class="px-5 py-2.5 text-sm font-semibold text-azul">(-) Costo de ventas</th>
                             </tr>
                             @foreach ($res['costos'] as $cuenta)
                                 <tr>
-                                    <td class="px-3 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
-                                    <td class="px-3 py-2">{{ $cuenta['cuenta'] }}</td>
-                                    <td class="px-3 py-2 text-right text-rose-700">(${{ number_format($cuenta['movimiento_periodo'], 2) }})</td>
+                                    <td class="px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $cuenta['codigo'] }}</td>
+                                    <td class="px-5 py-3">{{ $cuenta['cuenta'] }}</td>
+                                    <td class="px-5 py-3 text-right">{{ $egreso($cuenta['movimiento_periodo']) }}</td>
                                 </tr>
                             @endforeach
 
-                            <tr class="bg-azul-100/40 font-semibold text-azul">
-                                <td colspan="2" class="px-3 py-2.5">UTILIDAD BRUTA EN VENTAS</td>
-                                <td class="px-3 py-2.5 text-right">${{ number_format($res['utilidad_bruta'], 2) }}</td>
+                            <tr class="bg-azul-100/50 font-semibold text-azul">
+                                <th scope="row" colspan="2" class="px-5 py-3 text-left">Utilidad bruta en ventas</th>
+                                <td class="px-5 py-3 text-right {{ $tono($res['utilidad_bruta']) }}">{{ $dinero($res['utilidad_bruta']) }}</td>
                             </tr>
 
-                            <tr class="bg-neutro/60 font-semibold text-azul">
-                                <td colspan="3" class="px-3 py-2">(-) GASTOS DE OPERACIÓN</td>
+                            <tr class="bg-neutro/60">
+                                <th scope="colgroup" colspan="3" class="px-5 py-2.5 text-sm font-semibold text-azul">(-) Gastos de operación</th>
                             </tr>
                             @foreach ($res['gastos'] as $cuenta)
                                 <tr>
-                                    <td class="px-3 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
-                                    <td class="px-3 py-2">{{ $cuenta['cuenta'] }}</td>
-                                    <td class="px-3 py-2 text-right text-rose-700">(${{ number_format($cuenta['movimiento_periodo'], 2) }})</td>
+                                    <td class="px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $cuenta['codigo'] }}</td>
+                                    <td class="px-5 py-3">{{ $cuenta['cuenta'] }}</td>
+                                    <td class="px-5 py-3 text-right">{{ $egreso($cuenta['movimiento_periodo']) }}</td>
                                 </tr>
                             @endforeach
                             <tr class="font-semibold text-azul">
-                                <td colspan="2" class="px-3 py-2">Total Gastos de Operación</td>
-                                <td class="px-3 py-2 text-right text-rose-700">(${{ number_format($res['total_gastos'], 2) }})</td>
+                                <th scope="row" colspan="2" class="px-5 py-3 text-left">Total gastos</th>
+                                <td class="px-5 py-3 text-right">{{ $egreso($res['total_gastos']) }}</td>
                             </tr>
 
                             <tr class="font-semibold text-azul">
-                                <td colspan="2" class="px-3 py-2.5">Utilidad (Pérdida) Antes de Impuestos</td>
-                                <td class="px-3 py-2.5 text-right">
-                                    {{ $res['utilidad_antes_impuestos'] < 0 ? '-$' . number_format(abs($res['utilidad_antes_impuestos']), 2) : '$' . number_format($res['utilidad_antes_impuestos'], 2) }}
-                                </td>
+                                <th scope="row" colspan="2" class="px-5 py-3 text-left">Utilidad (pérdida) antes de impuestos</th>
+                                <td class="px-5 py-3 text-right {{ $tono($res['utilidad_antes_impuestos']) }}">{{ $dinero($res['utilidad_antes_impuestos']) }}</td>
                             </tr>
-
                             <tr>
-                                <td colspan="2" class="px-3 py-2 text-tinta-suave">
-                                    (-) Impuesto Sobre la Renta ({{ number_format($estados['tasa_isr'], 2) }}% — aplica solo sobre utilidad positiva)
-                                </td>
-                                <td class="px-3 py-2 text-right">${{ number_format($res['impuesto_renta'], 2) }}</td>
-                            </tr>
-
-                            <tr class="bg-aqua-100/70 text-base font-semibold text-azul-900">
-                                <td colspan="2" class="px-3 py-3">
-                                    {{ $res['resultado_periodo'] >= 0 ? 'UTILIDAD NETA DEL PERÍODO' : 'PÉRDIDA NETA DEL PERÍODO' }}
-                                </td>
-                                <td class="px-3 py-3 text-right {{ $res['resultado_periodo'] >= 0 ? 'text-emerald-800' : 'text-rose-700' }}">
-                                    {{ $res['resultado_periodo'] < 0 ? '-$' . number_format(abs($res['resultado_periodo']), 2) : '$' . number_format($res['resultado_periodo'], 2) }}
-                                </td>
+                                <th scope="row" colspan="2" class="px-5 py-3 text-left font-normal text-tinta-suave">
+                                    (-) Impuesto sobre la renta ({{ number_format($estados['tasa_isr'], 2) }}%, solo sobre utilidad positiva)
+                                </th>
+                                <td class="px-5 py-3 text-right">{{ $egreso($res['impuesto_renta']) }}</td>
                             </tr>
                         </tbody>
+                        <tfoot class="border-t border-linea bg-azul-100/50">
+                            <tr class="font-semibold text-azul">
+                                <th scope="row" colspan="2" class="px-5 py-3.5 text-left">
+                                    {{ $res['resultado_periodo'] >= 0 ? 'Utilidad neta del período' : 'Pérdida neta del período' }}
+                                </th>
+                                <td class="px-5 py-3.5 text-right {{ $tono($res['resultado_periodo']) }}">{{ $dinero($res['resultado_periodo']) }}</td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
-            </section>
+            </article>
 
             {{-- ESTADO DE CAMBIOS EN EL PATRIMONIO --}}
-            <section data-ef-panel="patrimonio" class="overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs">
-                <header class="bg-azul px-6 py-4 text-blanco">
-                    <h2 class="text-lg font-semibold">Estado de Cambios en el Patrimonio</h2>
-                    <p class="text-xs text-azul-100">
-                        Del {{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}
-                        al {{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }} (USD)
-                    </p>
+            <article data-ef-panel="patrimonio" aria-labelledby="titulo-patrimonio"
+                     class="overflow-hidden rounded-marca border border-linea bg-blanco">
+                <header class="border-b border-linea px-5 py-4">
+                    <h2 id="titulo-patrimonio" class="text-lg font-semibold text-azul">Estado de cambios en el patrimonio</h2>
+                    <p class="mt-1 text-[15px] text-tinta-suave tabular-nums">Del {{ $inicio }} al {{ $corte }} (USD)</p>
                 </header>
 
-                <div class="overflow-x-auto p-6">
-                    @php
-                        $resAnteriores = (float) ($pat['resultados_anteriores'] ?? 0);
-                        $aperturaTotal = $pat['capital_inicial'] + $resAnteriores;
-                        $cierreCapital = $pat['capital_inicial'] + $pat['aportes_adicionales'];
-                        $cierreResultados = $resAnteriores + $pat['resultado_periodo'];
-                    @endphp
-                    <table class="w-full border-collapse text-sm tabular-nums">
-                        <thead class="bg-neutro text-left text-xs font-semibold text-azul">
+                @php
+                    $resAnteriores = (float) ($pat['resultados_anteriores'] ?? 0);
+                    $aperturaTotal = $pat['capital_inicial'] + $resAnteriores;
+                    $cierreCapital = $pat['capital_inicial'] + $pat['aportes_adicionales'];
+                    $cierreResultados = $resAnteriores + $pat['resultado_periodo'];
+                @endphp
+
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[40rem] border-collapse text-left text-[15px] tabular-nums">
+                        <caption class="sr-only">Cambios en el patrimonio del {{ $inicio }} al {{ $corte }}</caption>
+                        <thead class="border-b border-linea text-sm text-tinta-suave">
                             <tr>
-                                <th class="px-3 py-2.5">Concepto</th>
-                                <th class="px-3 py-2.5 text-right">Capital Social (3101)</th>
-                                <th class="px-3 py-2.5 text-right">Resultados Acum. y Período</th>
-                                <th class="px-3 py-2.5 text-right">Total Patrimonio</th>
+                                <th scope="col" class="px-5 py-3 font-medium">Concepto</th>
+                                <th scope="col" class="px-5 py-3 text-right font-medium">Capital y reservas</th>
+                                <th scope="col" class="px-5 py-3 text-right font-medium">Resultados</th>
+                                <th scope="col" class="px-5 py-3 text-right font-medium">Total patrimonio</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-linea">
                             <tr>
-                                <td class="px-3 py-2.5 font-medium">Saldo de apertura del período</td>
-                                <td class="px-3 py-2.5 text-right">${{ number_format($pat['capital_inicial'], 2) }}</td>
-                                <td class="px-3 py-2.5 text-right">
-                                    {{ $resAnteriores < 0 ? '-$' . number_format(abs($resAnteriores), 2) : '$' . number_format($resAnteriores, 2) }}
-                                </td>
-                                <td class="px-3 py-2.5 text-right font-semibold">${{ number_format($aperturaTotal, 2) }}</td>
+                                <th scope="row" class="px-5 py-3 text-left font-medium">Saldo al inicio del período</th>
+                                <td class="px-5 py-3 text-right">{{ $dinero($pat['capital_inicial']) }}</td>
+                                <td class="px-5 py-3 text-right {{ $tono($resAnteriores) }}">{{ $dinero($resAnteriores) }}</td>
+                                <td class="px-5 py-3 text-right font-semibold text-azul">{{ $dinero($aperturaTotal) }}</td>
                             </tr>
                             <tr>
-                                <td class="px-3 py-2.5">Aportes / movimientos directos de capital</td>
-                                <td class="px-3 py-2.5 text-right">${{ number_format($pat['aportes_adicionales'], 2) }}</td>
-                                <td class="px-3 py-2.5 text-right">$0.00</td>
-                                <td class="px-3 py-2.5 text-right">${{ number_format($pat['aportes_adicionales'], 2) }}</td>
+                                <th scope="row" class="px-5 py-3 text-left font-normal">Aportes y movimientos directos de capital</th>
+                                <td class="px-5 py-3 text-right">{{ $dinero($pat['aportes_adicionales']) }}</td>
+                                <td class="px-5 py-3 text-right">$0.00</td>
+                                <td class="px-5 py-3 text-right">{{ $dinero($pat['aportes_adicionales']) }}</td>
                             </tr>
                             <tr>
-                                <td class="px-3 py-2.5">Resultado integral del período</td>
-                                <td class="px-3 py-2.5 text-right">$0.00</td>
-                                <td class="px-3 py-2.5 text-right {{ $pat['resultado_periodo'] >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
-                                    {{ $pat['resultado_periodo'] < 0 ? '-$' . number_format(abs($pat['resultado_periodo']), 2) : '$' . number_format($pat['resultado_periodo'], 2) }}
-                                </td>
-                                <td class="px-3 py-2.5 text-right {{ $pat['resultado_periodo'] >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
-                                    {{ $pat['resultado_periodo'] < 0 ? '-$' . number_format(abs($pat['resultado_periodo']), 2) : '$' . number_format($pat['resultado_periodo'], 2) }}
-                                </td>
-                            </tr>
-                            <tr class="bg-aqua-100/70 text-base font-semibold text-azul-900">
-                                <td class="px-3 py-3">SALDO FINAL DEL PATRIMONIO NETO</td>
-                                <td class="px-3 py-3 text-right">${{ number_format($cierreCapital, 2) }}</td>
-                                <td class="px-3 py-3 text-right">
-                                    {{ $cierreResultados < 0 ? '-$' . number_format(abs($cierreResultados), 2) : '$' . number_format($cierreResultados, 2) }}
-                                </td>
-                                <td class="px-3 py-3 text-right">${{ number_format($pat['patrimonio_final'], 2) }}</td>
+                                <th scope="row" class="px-5 py-3 text-left font-normal">Resultado integral del período</th>
+                                <td class="px-5 py-3 text-right">$0.00</td>
+                                <td class="px-5 py-3 text-right {{ $tono($pat['resultado_periodo']) }}">{{ $dinero($pat['resultado_periodo']) }}</td>
+                                <td class="px-5 py-3 text-right {{ $tono($pat['resultado_periodo']) }}">{{ $dinero($pat['resultado_periodo']) }}</td>
                             </tr>
                         </tbody>
+                        <tfoot class="border-t border-linea bg-azul-100/50">
+                            <tr class="font-semibold text-azul">
+                                <th scope="row" class="px-5 py-3.5 text-left">Saldo final del patrimonio neto</th>
+                                <td class="px-5 py-3.5 text-right">{{ $dinero($cierreCapital) }}</td>
+                                <td class="px-5 py-3.5 text-right {{ $tono($cierreResultados) }}">{{ $dinero($cierreResultados) }}</td>
+                                <td class="px-5 py-3.5 text-right">{{ $dinero($pat['patrimonio_final']) }}</td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
-            </section>
+            </article>
 
-            {{-- ESTADO DE SITUACIÓN FINANCIERA (BALANCE GENERAL) --}}
-            <section data-ef-panel="balance" class="overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs">
-                <header class="flex flex-wrap items-center justify-between gap-2 bg-azul px-6 py-4 text-blanco">
-                    <div>
-                        <h2 class="text-lg font-semibold">Estado de Situación Financiera (Balance General)</h2>
-                        <p class="text-xs text-azul-100">
-                            Saldos acumulados al {{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }} (USD)
-                        </p>
+            {{-- ESTADO DE SITUACIÓN FINANCIERA --}}
+            <article data-ef-panel="balance" aria-labelledby="titulo-balance"
+                     class="overflow-hidden rounded-marca border border-linea bg-blanco">
+                <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-linea px-5 py-4">
+                    <div class="min-w-0">
+                        <h2 id="titulo-balance" class="text-lg font-semibold text-azul">Estado de situación financiera</h2>
+                        <p class="mt-1 text-[15px] text-tinta-suave tabular-nums">Saldos acumulados al {{ $corte }} (USD)</p>
                     </div>
+
                     @if ($bal['cuadra'])
-                        <span class="rounded-full px-3 py-1 text-xs font-semibold text-emerald-200">
-                            Ecuación Contable Cuadrada
+                        <span class="inline-flex items-center gap-1.5 rounded-full  px-3 py-1 text-sm font-medium text-exito">
+                            Activo = pasivo + patrimonio
                         </span>
                     @else
-                        <span class="rounded-full px-3 py-1 text-xs font-semibold text-rose-200">
-                            Diferencia detectada en balance
+                        <span class="inline-flex items-center gap-1.5 rounded-full  px-3 py-1 text-sm font-medium text-peligro">
+                            <x-icono nombre="alerta" class="size-4" />
+                            Diferencia de {{ $dinero(abs($bal['total_activo'] - $bal['total_pasivo_patrimonio'])) }}
                         </span>
                     @endif
                 </header>
 
-                <div class="grid gap-8 p-6 lg:grid-cols-2">
-                    {{-- Columna Izquierda: ACTIVOS --}}
-                    <div>
-                        <h3 class="border-b-2 border-azul pb-1.5 text-sm font-semibold text-azul uppercase">Activos</h3>
-                        <table class="mt-2 w-full border-collapse text-sm tabular-nums">
+                <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-linea">
+                    {{-- Activos --}}
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[26rem] border-collapse text-left text-[15px] tabular-nums">
+                            <caption class="border-b border-linea px-5 py-3 text-left text-sm font-medium text-tinta-suave">Activos</caption>
                             <tbody class="divide-y divide-linea">
-                                <tr class="bg-neutro/60 font-semibold text-azul">
-                                    <td colspan="3" class="px-2.5 py-1.5 text-xs">ACTIVO CORRIENTE</td>
+                                <tr class="bg-neutro/60">
+                                    <th scope="colgroup" colspan="3" class="px-5 py-2.5 text-sm font-semibold text-azul">Activo corriente</th>
                                 </tr>
                                 @foreach ($bal['activos_corrientes'] as $cuenta)
                                     <tr>
-                                        <td class="w-16 px-2.5 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
-                                        <td class="px-2.5 py-2">{{ $cuenta['cuenta'] }}</td>
-                                        <td class="px-2.5 py-2 text-right">${{ number_format($cuenta['monto_balance'], 2) }}</td>
+                                        <td class="w-24 px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $cuenta['codigo'] }}</td>
+                                        <td class="px-5 py-3">{{ $cuenta['cuenta'] }}</td>
+                                        <td class="px-5 py-3 text-right">{{ $dinero($cuenta['monto_balance']) }}</td>
                                     </tr>
                                 @endforeach
                                 <tr class="font-semibold text-azul">
-                                    <td colspan="2" class="px-2.5 py-2">Total Activo Corriente</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($bal['total_activo_corriente'], 2) }}</td>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left">Total activo corriente</th>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($bal['total_activo_corriente']) }}</td>
                                 </tr>
 
-                                <tr class="bg-neutro/60 font-semibold text-azul">
-                                    <td colspan="3" class="px-2.5 py-1.5 text-xs">ACTIVO NO CORRIENTE</td>
+                                <tr class="bg-neutro/60">
+                                    <th scope="colgroup" colspan="3" class="px-5 py-2.5 text-sm font-semibold text-azul">Activo no corriente</th>
                                 </tr>
                                 @foreach ($bal['activos_no_corrientes'] as $cuenta)
                                     <tr>
-                                        <td class="px-2.5 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
-                                        <td class="px-2.5 py-2">{{ $cuenta['cuenta'] }}</td>
-                                        <td class="px-2.5 py-2 text-right {{ $cuenta['monto_balance'] < 0 ? 'text-rose-700' : '' }}">
-                                            {{ $cuenta['monto_balance'] < 0 ? '($' . number_format(abs($cuenta['monto_balance']), 2) . ')' : '$' . number_format($cuenta['monto_balance'], 2) }}
+                                        <td class="px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $cuenta['codigo'] }}</td>
+                                        <td class="px-5 py-3">{{ $cuenta['cuenta'] }}</td>
+                                        <td class="px-5 py-3 text-right">
+                                            {{ $cuenta['monto_balance'] < 0 ? $egreso($cuenta['monto_balance']) : $dinero($cuenta['monto_balance']) }}
                                         </td>
                                     </tr>
                                 @endforeach
                                 <tr class="font-semibold text-azul">
-                                    <td colspan="2" class="px-2.5 py-2">Total Activo No Corriente</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($bal['total_activo_no_corriente'], 2) }}</td>
-                                </tr>
-
-                                <tr class="bg-aqua-100/70 text-base font-semibold text-azul-900">
-                                    <td colspan="2" class="px-2.5 py-3">TOTAL ACTIVOS</td>
-                                    <td class="px-2.5 py-3 text-right">${{ number_format($bal['total_activo'], 2) }}</td>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left">Total activo no corriente</th>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($bal['total_activo_no_corriente']) }}</td>
                                 </tr>
                             </tbody>
+                            <tfoot class="border-t border-linea bg-azul-100/50">
+                                <tr class="font-semibold text-azul">
+                                    <th scope="row" colspan="2" class="px-5 py-3.5 text-left">Total activos</th>
+                                    <td class="px-5 py-3.5 text-right">{{ $dinero($bal['total_activo']) }}</td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
 
-                    {{-- Columna Derecha: PASIVOS Y PATRIMONIO --}}
-                    <div>
-                        <h3 class="border-b-2 border-azul pb-1.5 text-sm font-semibold text-azul uppercase">Pasivos y Patrimonio</h3>
-                        <table class="mt-2 w-full border-collapse text-sm tabular-nums">
+                    {{-- Pasivos y patrimonio --}}
+                    <div class="overflow-x-auto border-t border-linea lg:border-t-0">
+                        <table class="w-full min-w-[26rem] border-collapse text-left text-[15px] tabular-nums">
+                            <caption class="border-b border-linea px-5 py-3 text-left text-sm font-medium text-tinta-suave">Pasivos y patrimonio</caption>
                             <tbody class="divide-y divide-linea">
-                                <tr class="bg-neutro/60 font-semibold text-azul">
-                                    <td colspan="3" class="px-2.5 py-1.5 text-xs">PASIVO CORRIENTE</td>
+                                <tr class="bg-neutro/60">
+                                    <th scope="colgroup" colspan="3" class="px-5 py-2.5 text-sm font-semibold text-azul">Pasivo corriente</th>
                                 </tr>
                                 @foreach ($bal['pasivos_corrientes'] as $cuenta)
                                     <tr>
-                                        <td class="w-16 px-2.5 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
-                                        <td class="px-2.5 py-2">{{ $cuenta['cuenta'] }}</td>
-                                        <td class="px-2.5 py-2 text-right">${{ number_format($cuenta['monto_balance'], 2) }}</td>
+                                        <td class="w-24 px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $cuenta['codigo'] }}</td>
+                                        <td class="px-5 py-3">{{ $cuenta['cuenta'] }}</td>
+                                        <td class="px-5 py-3 text-right">{{ $dinero($cuenta['monto_balance']) }}</td>
                                     </tr>
                                 @endforeach
                                 <tr class="font-semibold text-azul">
-                                    <td colspan="2" class="px-2.5 py-2">Total Pasivo Corriente</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($bal['total_pasivo_corriente'], 2) }}</td>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left">Total pasivo corriente</th>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($bal['total_pasivo_corriente']) }}</td>
                                 </tr>
 
                                 @if ($bal['pasivos_no_corrientes']->isNotEmpty())
-                                    <tr class="bg-neutro/60 font-semibold text-azul">
-                                        <td colspan="3" class="px-2.5 py-1.5 text-xs">PASIVO NO CORRIENTE</td>
+                                    <tr class="bg-neutro/60">
+                                        <th scope="colgroup" colspan="3" class="px-5 py-2.5 text-sm font-semibold text-azul">Pasivo no corriente</th>
                                     </tr>
                                     @foreach ($bal['pasivos_no_corrientes'] as $cuenta)
                                         <tr>
-                                            <td class="px-2.5 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
-                                            <td class="px-2.5 py-2">{{ $cuenta['cuenta'] }}</td>
-                                            <td class="px-2.5 py-2 text-right">${{ number_format($cuenta['monto_balance'], 2) }}</td>
+                                            <td class="px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $cuenta['codigo'] }}</td>
+                                            <td class="px-5 py-3">{{ $cuenta['cuenta'] }}</td>
+                                            <td class="px-5 py-3 text-right">{{ $dinero($cuenta['monto_balance']) }}</td>
                                         </tr>
                                     @endforeach
                                 @endif
 
                                 <tr class="font-semibold text-azul">
-                                    <td colspan="2" class="px-2.5 py-2">Total Pasivos</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($bal['total_pasivo'], 2) }}</td>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left">Total pasivos</th>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($bal['total_pasivo']) }}</td>
                                 </tr>
 
-                                <tr class="bg-neutro/60 font-semibold text-azul">
-                                    <td colspan="3" class="px-2.5 py-1.5 text-xs">PATRIMONIO NETO</td>
+                                <tr class="bg-neutro/60">
+                                    <th scope="colgroup" colspan="3" class="px-5 py-2.5 text-sm font-semibold text-azul">Patrimonio neto</th>
                                 </tr>
                                 @foreach ($pat['cuentas'] as $cuenta)
                                     <tr>
-                                        <td class="px-2.5 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
-                                        <td class="px-2.5 py-2">{{ $cuenta['cuenta'] }}</td>
-                                        <td class="px-2.5 py-2 text-right">${{ number_format($cuenta['saldo_final'], 2) }}</td>
+                                        <td class="px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $cuenta['codigo'] }}</td>
+                                        <td class="px-5 py-3">{{ $cuenta['cuenta'] }}</td>
+                                        <td class="px-5 py-3 text-right">{{ $dinero($cuenta['saldo_final']) }}</td>
                                     </tr>
                                 @endforeach
                                 @if (abs($bal['resultados_anteriores'] ?? 0) >= 0.01)
                                     <tr>
-                                        <td class="px-2.5 py-2 text-xs text-tinta-suave">3200</td>
-                                        <td class="px-2.5 py-2">Resultados Acumulados Anteriores</td>
-                                        <td class="px-2.5 py-2 text-right {{ $bal['resultados_anteriores'] < 0 ? 'text-rose-700' : 'text-emerald-700' }}">
-                                            {{ $bal['resultados_anteriores'] < 0 ? '-$' . number_format(abs($bal['resultados_anteriores']), 2) : '$' . number_format($bal['resultados_anteriores'], 2) }}
-                                        </td>
+                                        <td class="px-5 py-3 text-tinta-suave">3200</td>
+                                        <td class="px-5 py-3">Resultados acumulados anteriores</td>
+                                        <td class="px-5 py-3 text-right {{ $tono($bal['resultados_anteriores']) }}">{{ $dinero($bal['resultados_anteriores']) }}</td>
                                     </tr>
                                 @endif
                                 <tr>
-                                    <td class="px-2.5 py-2 text-xs text-tinta-suave">3201</td>
-                                    <td class="px-2.5 py-2">Resultado del Período</td>
-                                    <td class="px-2.5 py-2 text-right {{ $pat['resultado_periodo'] < 0 ? 'text-rose-700' : 'text-emerald-700' }}">
-                                        {{ $pat['resultado_periodo'] < 0 ? '-$' . number_format(abs($pat['resultado_periodo']), 2) : '$' . number_format($pat['resultado_periodo'], 2) }}
-                                    </td>
+                                    <td class="px-5 py-3 text-tinta-suave">3201</td>
+                                    <td class="px-5 py-3">Resultado del período</td>
+                                    <td class="px-5 py-3 text-right {{ $tono($pat['resultado_periodo']) }}">{{ $dinero($pat['resultado_periodo']) }}</td>
                                 </tr>
                                 <tr class="font-semibold text-azul">
-                                    <td colspan="2" class="px-2.5 py-2">Total Patrimonio Neto</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($bal['patrimonio_final'], 2) }}</td>
-                                </tr>
-
-                                <tr class="bg-aqua-100/70 text-base font-semibold text-azul-900">
-                                    <td colspan="2" class="px-2.5 py-3">TOTAL PASIVO Y PATRIMONIO</td>
-                                    <td class="px-2.5 py-3 text-right">${{ number_format($bal['total_pasivo_patrimonio'], 2) }}</td>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left">Total patrimonio neto</th>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($bal['patrimonio_final']) }}</td>
                                 </tr>
                             </tbody>
+                            <tfoot class="border-t border-linea bg-azul-100/50">
+                                <tr class="font-semibold text-azul">
+                                    <th scope="row" colspan="2" class="px-5 py-3.5 text-left">Total pasivo y patrimonio</th>
+                                    <td class="px-5 py-3.5 text-right">{{ $dinero($bal['total_pasivo_patrimonio']) }}</td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
                 </div>
-            </section>
+            </article>
 
             {{-- ESTADO DE FLUJOS DE EFECTIVO --}}
-            <section data-ef-panel="flujos" class="overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs">
-                <header class="bg-azul px-6 py-4 text-blanco">
-                    <h2 class="text-lg font-semibold">Estado de Flujos de Efectivo</h2>
-                    <p class="text-xs text-azul-100">
-                        Del {{ \Illuminate\Support\Carbon::parse($estados['fecha_inicio'])->format('d/m/Y') }}
-                        al {{ \Illuminate\Support\Carbon::parse($estados['fecha_corte'])->format('d/m/Y') }} (Cuenta 1101 · USD)
+            <article data-ef-panel="flujos" aria-labelledby="titulo-flujos"
+                     class="overflow-hidden rounded-marca border border-linea bg-blanco">
+                <header class="border-b border-linea px-5 py-4">
+                    <h2 id="titulo-flujos" class="text-lg font-semibold text-azul">Estado de flujos de efectivo</h2>
+                    <p class="mt-1 text-[15px] text-tinta-suave tabular-nums">
+                        Del {{ $inicio }} al {{ $corte }} (caja y bancos, USD)
                     </p>
                 </header>
 
-                <div class="grid gap-8 p-6 lg:grid-cols-2">
-                    {{-- Método Directo --}}
-                    <div>
-                        <h3 class="border-b border-linea pb-1.5 text-sm font-semibold text-azul">Método Directo</h3>
-                        <table class="mt-2 w-full border-collapse text-sm tabular-nums">
+                <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-linea">
+                    {{-- Método directo --}}
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[26rem] border-collapse text-left text-[15px] tabular-nums">
+                            <caption class="border-b border-linea px-5 py-3 text-left text-sm font-medium text-tinta-suave">Método directo</caption>
                             <tbody class="divide-y divide-linea">
-                                <tr class="bg-neutro/60 font-semibold text-azul">
-                                    <td colspan="2" class="px-2.5 py-1.5 text-xs">ACTIVIDADES DE OPERACIÓN</td>
+                                <tr class="bg-neutro/60">
+                                    <th scope="colgroup" colspan="2" class="px-5 py-2.5 text-sm font-semibold text-azul">Actividades de operación</th>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">Cobros recibidos de clientes (ventas y envíos)</td>
-                                    <td class="px-2.5 py-2 text-right text-emerald-700">${{ number_format($flu['cobros_clientes'], 2) }}</td>
+                                    <td class="px-5 py-3">Cobros recibidos de clientes</td>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($flu['cobros_clientes']) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">Pagos en efectivo de gastos operativos y proveedores</td>
-                                    <td class="px-2.5 py-2 text-right text-rose-700">(${{ number_format(abs($flu['pagos_operativos']), 2) }})</td>
+                                    <td class="px-5 py-3">Pagos de gastos operativos y proveedores</td>
+                                    <td class="px-5 py-3 text-right">{{ $egreso($flu['pagos_operativos']) }}</td>
                                 </tr>
                                 <tr class="font-semibold text-azul">
-                                    <td class="px-2.5 py-2">Flujo neto procedente de actividades de operación</td>
-                                    <td class="px-2.5 py-2 text-right">
-                                        {{ $flu['flujo_operacion'] < 0 ? '-$' . number_format(abs($flu['flujo_operacion']), 2) : '$' . number_format($flu['flujo_operacion'], 2) }}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td class="px-2.5 py-2">Flujo neto de actividades de inversión</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($flu['flujo_inversion'], 2) }}</td>
+                                    <th scope="row" class="px-5 py-3 text-left">Flujo neto de operación</th>
+                                    <td class="px-5 py-3 text-right {{ $tono($flu['flujo_operacion']) }}">{{ $dinero($flu['flujo_operacion']) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">Flujo neto de actividades de financiamiento</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($flu['flujo_financiamiento'], 2) }}</td>
-                                </tr>
-
-                                <tr class="bg-azul-100/40 font-semibold text-azul">
-                                    <td class="px-2.5 py-2">Aumento (disminución) neto de efectivo</td>
-                                    <td class="px-2.5 py-2 text-right">
-                                        {{ $flu['variacion_neta'] < 0 ? '-$' . number_format(abs($flu['variacion_neta']), 2) : '$' . number_format($flu['variacion_neta'], 2) }}
-                                    </td>
+                                    <td class="px-5 py-3">Flujo neto de actividades de inversión</td>
+                                    <td class="px-5 py-3 text-right {{ $tono($flu['flujo_inversion']) }}">{{ $dinero($flu['flujo_inversion']) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">(+) Efectivo y equivalentes al inicio del período</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($flu['efectivo_inicial'], 2) }}</td>
+                                    <td class="px-5 py-3">Flujo neto de actividades de financiamiento</td>
+                                    <td class="px-5 py-3 text-right {{ $tono($flu['flujo_financiamiento']) }}">{{ $dinero($flu['flujo_financiamiento']) }}</td>
                                 </tr>
-                                <tr class="bg-aqua-100/70 text-base font-semibold text-azul-900">
-                                    <td class="px-2.5 py-3">EFECTIVO Y EQUIVALENTES AL FINAL DEL PERÍODO</td>
-                                    <td class="px-2.5 py-3 text-right">${{ number_format($flu['efectivo_final'], 2) }}</td>
+                                <tr class="font-semibold text-azul">
+                                    <th scope="row" class="px-5 py-3 text-left">Aumento (disminución) neto de efectivo</th>
+                                    <td class="px-5 py-3 text-right {{ $tono($flu['variacion_neta']) }}">{{ $dinero($flu['variacion_neta']) }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-5 py-3">(+) Efectivo al inicio del período</td>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($flu['efectivo_inicial']) }}</td>
                                 </tr>
                             </tbody>
+                            <tfoot class="border-t border-linea bg-azul-100/50">
+                                <tr class="font-semibold text-azul">
+                                    <th scope="row" class="px-5 py-3.5 text-left">Efectivo al final del período</th>
+                                    <td class="px-5 py-3.5 text-right">{{ $dinero($flu['efectivo_final']) }}</td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
 
-                    {{-- Conciliación Método Indirecto --}}
-                    <div>
-                        <h3 class="border-b border-linea pb-1.5 text-sm font-semibold text-azul">Conciliación (Método Indirecto)</h3>
-                        <table class="mt-2 w-full border-collapse text-sm tabular-nums">
+                    {{-- Conciliación por método indirecto --}}
+                    <div class="overflow-x-auto border-t border-linea lg:border-t-0">
+                        <table class="w-full min-w-[26rem] border-collapse text-left text-[15px] tabular-nums">
+                            <caption class="border-b border-linea px-5 py-3 text-left text-sm font-medium text-tinta-suave">Conciliación (método indirecto)</caption>
                             <tbody class="divide-y divide-linea">
                                 <tr>
-                                    <td class="px-2.5 py-2">Resultado neto del período</td>
-                                    <td class="px-2.5 py-2 text-right">
-                                        {{ $flu['indirecto']['resultado_periodo'] < 0 ? '-$' . number_format(abs($flu['indirecto']['resultado_periodo']), 2) : '$' . number_format($flu['indirecto']['resultado_periodo'], 2) }}
-                                    </td>
+                                    <td class="px-5 py-3">Resultado neto del período</td>
+                                    <td class="px-5 py-3 text-right {{ $tono($flu['indirecto']['resultado_periodo']) }}">{{ $dinero($flu['indirecto']['resultado_periodo']) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">(+) Depreciación del período (partida sin salida de efectivo)</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($flu['indirecto']['depreciacion'], 2) }}</td>
+                                    <td class="px-5 py-3">(+) Depreciación del período, sin salida de efectivo</td>
+                                    <td class="px-5 py-3 text-right">{{ $dinero($flu['indirecto']['depreciacion']) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">Disminución (aumento) en inventarios (1103)</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($flu['indirecto']['variacion_inventario'], 2) }}</td>
+                                    <td class="px-5 py-3">Disminución (aumento) en inventarios (1103)</td>
+                                    <td class="px-5 py-3 text-right {{ $tono($flu['indirecto']['variacion_inventario']) }}">{{ $dinero($flu['indirecto']['variacion_inventario']) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">Disminución (aumento) en otros activos corrientes (IVA, anticipos, clientes)</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($flu['indirecto']['variacion_otros_activos'], 2) }}</td>
+                                    <td class="px-5 py-3">Disminución (aumento) en otros activos corrientes (IVA, anticipos, clientes)</td>
+                                    <td class="px-5 py-3 text-right {{ $tono($flu['indirecto']['variacion_otros_activos']) }}">{{ $dinero($flu['indirecto']['variacion_otros_activos']) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-2.5 py-2">Aumento (disminución) en pasivos operativos corrientes</td>
-                                    <td class="px-2.5 py-2 text-right">${{ number_format($flu['indirecto']['variacion_pasivo_corriente'], 2) }}</td>
-                                </tr>
-                                <tr class="bg-aqua-100/70 font-semibold text-azul-900">
-                                    <td class="px-2.5 py-3">Flujo neto de operación conciliado</td>
-                                    <td class="px-2.5 py-3 text-right">${{ number_format($flu['flujo_operacion'], 2) }}</td>
+                                    <td class="px-5 py-3">Aumento (disminución) en pasivos operativos corrientes</td>
+                                    <td class="px-5 py-3 text-right {{ $tono($flu['indirecto']['variacion_pasivo_corriente']) }}">{{ $dinero($flu['indirecto']['variacion_pasivo_corriente']) }}</td>
                                 </tr>
                             </tbody>
+                            <tfoot class="border-t border-linea bg-azul-100/50">
+                                <tr class="font-semibold text-azul">
+                                    <th scope="row" class="px-5 py-3.5 text-left">Flujo neto de operación conciliado</th>
+                                    <td class="px-5 py-3.5 text-right {{ $tono($flu['flujo_operacion']) }}">{{ $dinero($flu['flujo_operacion']) }}</td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
                 </div>
-            </section>
+            </article>
         </div>
     </div>
 
