@@ -178,12 +178,6 @@
             </div>
         </footer>
 
-        <script>
-            window.addEventListener('pageshow', function (event) {
-                if (event.persisted || (window.performance && window.performance.navigation.type === 2)) {
-                    window.location.reload();
-                }
-            });
-        </script>
+        <script src="{{ asset('js/app.js') }}" defer></script>
     </body>
 </html>

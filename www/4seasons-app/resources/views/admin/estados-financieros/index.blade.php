@@ -4,51 +4,7 @@
 
 @section('content')
 
-    <style>
-        @media print {
-            @page {
-                size: letter portrait;
-                margin: 1.2cm;
-            }
-
-            body {
-                background: #ffffff !important;
-                color: #1F2856 !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-
-            /* Garantizar contraste nítido en cabeceras azules y totales */
-            header.bg-azul {
-                background-color: #1F2856 !important;
-                color: #ffffff !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-
-            header.bg-azul h2,
-            header.bg-azul p,
-            header.bg-azul span {
-                color: #ffffff !important;
-            }
-
-            /* Evitar que un estado financiero se corte a la mitad entre páginas */
-            [data-ef-panel] {
-                break-inside: avoid;
-                page-break-inside: avoid;
-                margin-bottom: 1.25rem !important;
-                box-shadow: none !important;
-                border: 1px solid #cbd5e1 !important;
-            }
-
-            /* Logo nítido en impresión */
-            .logo-print {
-                width: 150px !important;
-                height: auto !important;
-                image-rendering: crisp-edges;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="{{ asset('css/admin/estados-financieros.css') }}">
 
     {{-- Encabezado institucional exclusivo para impresión / PDF --}}
     <div class="mb-6 hidden items-center justify-between border-b-2 border-azul pb-4 print:flex">
@@ -613,44 +569,5 @@
         </div>
     </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const buttons = document.querySelectorAll(".ef-tab-btn");
-            const panels = document.querySelectorAll("[data-ef-panel]");
-            const btnExcel = document.getElementById("btn-export-excel");
-            const btnCsv = document.getElementById("btn-export-csv");
-
-            function actualizarEnlacesExportacion(estado) {
-                [btnExcel, btnCsv].forEach((link) => {
-                    if (!link) return;
-                    const url = new URL(link.dataset.baseUrl, window.location.origin);
-                    url.searchParams.set("estado", estado);
-                    link.href = url.toString();
-                });
-            }
-
-            buttons.forEach((btn) => {
-                btn.addEventListener("click", () => {
-                    const target = btn.getAttribute("data-ef-tab");
-
-                    buttons.forEach((b) => {
-                        b.classList.remove("bg-azul", "text-blanco", "font-semibold");
-                        b.classList.add("border", "border-linea", "bg-blanco", "text-azul", "font-medium");
-                    });
-                    btn.classList.remove("border", "border-linea", "bg-blanco", "text-azul", "font-medium");
-                    btn.classList.add("bg-azul", "text-blanco", "font-semibold");
-
-                    panels.forEach((panel) => {
-                        if (target === "todos" || panel.getAttribute("data-ef-panel") === target) {
-                            panel.classList.remove("hidden");
-                        } else {
-                            panel.classList.add("hidden");
-                        }
-                    });
-
-                    actualizarEnlacesExportacion(target);
-                });
-            });
-        });
-    </script>
+    <script src="{{ asset('js/admin/estados-financieros.js') }}" defer></script>
 @endsection
