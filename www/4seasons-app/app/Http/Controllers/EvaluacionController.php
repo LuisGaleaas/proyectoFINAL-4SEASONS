@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserRole;
 use App\Models\AlternativaInversion;
 use App\Models\Empresa;
 use App\Services\CalculoFinancieroService;
@@ -26,6 +27,10 @@ class EvaluacionController extends Controller
      */
     public function dashboard(): View
     {
+        if (auth()->check() && !auth()->user()->role->puedeVerEvaluacion()) {
+            abort(403, 'Acceso denegado: tu perfil no tiene permiso en Ingeniería Económica.');
+        }
+
         $alternativas = AlternativaInversion::with([
             'evidencias:id,alternativa_id,tipo,descripcion,archivo',
             'costos:id,alternativa_id,concepto,monto_anual,fuente_evidencia_id,fuente_nota',
@@ -290,6 +295,10 @@ class EvaluacionController extends Controller
      */
     public function reemplazo(): View
     {
+        if (auth()->check() && !auth()->user()->role->puedeVerEvaluacion()) {
+            abort(403, 'Acceso denegado: tu perfil no tiene permiso en Ingeniería Económica.');
+        }
+
         $empresa = Empresa::select(['id', 'nombre', 'giro', 'tasa_impuesto'])->first();
         $alternativas = AlternativaInversion::orderBy('id')->get([
             'id',

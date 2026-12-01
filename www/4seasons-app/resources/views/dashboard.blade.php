@@ -26,10 +26,12 @@
                 <a href="{{ route('reemplazo') }}" class="btn btn-secundario">
                     Reemplazo y vida económica
                 </a>
-                <a href="{{ url('/admin') }}" class="btn btn-secundario">
-                    Panel admin
-                    <x-icono nombre="flecha-der" class="size-4" />
-                </a>
+                @auth
+                    <a href="{{ url('/admin') }}" class="btn btn-secundario">
+                        Panel admin
+                        <x-icono nombre="flecha-der" class="size-4" />
+                    </a>
+                @endauth
             </div>
         </div>
 
@@ -246,6 +248,7 @@
 
                         <fieldset id="simulador-{{ $alt->id }}"
                                   data-defaults='@json($defaultsSimulador)'
+                                  @guest disabled @endguest
                                   class="min-w-0 rounded-marca bg-neutro p-5 sm:p-6">
                             <legend class="float-left w-full text-base font-semibold text-azul">Simulador de variables</legend>
                             <p class="clear-left pt-1 text-sm text-tinta-suave">Los indicadores, escudo fiscal, comparativa y flujos anuales se recalculan en tiempo real sin alterar la base de datos.</p>
@@ -449,6 +452,7 @@
                                             id="sens-pct-{{ $alt->id }}"
                                             value="{{ $porcentajeSensInicial }}"
                                             data-id="{{ $alt->id }}"
+                                            @guest disabled @endguest
                                             class="calc-trigger sens-pct-input campo campo-compacto font-medium tabular-nums"
                                         />
                                         <span>%</span>
@@ -1018,10 +1022,12 @@
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-linea bg-neutro/60 px-6 py-4">
-                            <a href="{{ url('/admin/alternativas/' . $alt->id . '/edit') }}" class="btn btn-secundario btn-chico">
-                                <x-icono nombre="lapiz" class="size-4" />
-                                Editar información en Admin
-                            </a>
+                            @auth
+                                <a href="{{ url('/admin/alternativas/' . $alt->id . '/edit') }}" class="btn btn-secundario btn-chico">
+                                    <x-icono nombre="lapiz" class="size-4" />
+                                    Editar información en Admin
+                                </a>
+                            @endauth
                             <button
                                 type="button"
                                 data-modal-close="modalDetalle-{{ $alt->id }}"
@@ -1035,10 +1041,12 @@
             @empty
                 <div class="col-span-full rounded-marca-lg border border-dashed border-azul/30 p-10 text-center">
                     <p class="text-[15px] text-tinta-suave">Aún no hay alternativas registradas. Agrégalas desde el panel de administración.</p>
-                    <a href="{{ url('/admin') }}" class="btn btn-secundario mt-4">
-                        Panel admin
-                        <x-icono nombre="flecha-der" class="size-4" />
-                    </a>
+                    @auth
+                        <a href="{{ url('/admin') }}" class="btn btn-secundario mt-4">
+                            Panel admin
+                            <x-icono nombre="flecha-der" class="size-4" />
+                        </a>
+                    @endauth
                 </div>
             @endforelse
         </div>

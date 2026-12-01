@@ -23,9 +23,10 @@
 
     <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8"
          id="reemplazo-root"
+         data-solo-lectura="@guest true @else false @endguest"
          data-alternativas='@json($alternativasJson)'>
 
-        {{-- Encabezado --}}
+        {{-- encabezado --}}
         <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-linea pb-8">
             <div class="min-w-0 max-w-3xl">
                 <h1 class="text-3xl leading-tight font-semibold tracking-[-0.02em] text-azul sm:text-4xl">
@@ -41,16 +42,16 @@
                     <x-icono nombre="flecha-izq" class="size-4" />
                     Tablero de evaluación
                 </a>
-                <a href="{{ url('/admin') }}" class="btn btn-secundario">
-                    Panel admin
-                    <x-icono nombre="flecha-der" class="size-4" />
-                </a>
+                @auth
+                    <a href="{{ url('/admin') }}" class="btn btn-secundario">
+                        Panel admin
+                        <x-icono nombre="flecha-der" class="size-4" />
+                    </a>
+                @endauth
             </div>
         </div>
 
-        {{-- ===================================================================== --}}
-        {{-- PANEL 1: COMPARADOR DEFENSOR VS. RETADOR (CONVENCIÓN VAD VS. VAR)     --}}
-        {{-- ===================================================================== --}}
+        {{-- comparador defensor vs retador --}}
         <section aria-labelledby="titulo-panel-reemplazo" class="mt-10 space-y-6">
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <div class="max-w-2xl">
@@ -71,13 +72,14 @@
                                max="100"
                                step="0.01"
                                value="{{ $tmarVista }}"
+                               @guest disabled @endguest
                                class="reemp-input campo campo-compacto font-semibold tabular-nums" />
                         <span>%</span>
                     </div>
                 </div>
             </div>
 
-            {{-- Dictamen técnico automático --}}
+            {{-- dictamen --}}
             <div id="reemp-dictamen-box"
                  role="status"
                  class="rounded-marca-lg bg-azul px-6 py-6 text-blanco sm:px-8">
@@ -95,7 +97,7 @@
                 </p>
             </div>
 
-            {{-- Tarjetas de indicadores VAD, VAR, Diferencia y Factores --}}
+            {{-- indicadores vad y var --}}
             <dl class="grid grid-cols-1 gap-px overflow-hidden rounded-marca border border-linea bg-linea sm:grid-cols-3">
                 <div class="bg-blanco px-5 py-5">
                     <dt class="text-sm text-tinta-suave">Valor Anual Defensor (VAD)</dt>
@@ -132,10 +134,10 @@
                 </div>
             </dl>
 
-            {{-- Formularios lado a lado: Defensor vs Retador --}}
+            {{-- formularios defensor y retador --}}
             <div class="grid gap-6 lg:grid-cols-2">
-                {{-- Tarjeta Defensor --}}
-                <fieldset class="rounded-marca-lg border border-linea bg-blanco p-6">
+                {{-- defensor --}}
+                <fieldset @guest disabled @endguest class="rounded-marca-lg border border-linea bg-blanco p-6">
                     <legend class="float-left w-full text-lg font-semibold text-azul">
                         Defensor (situación actual / activo en uso)
                     </legend>
@@ -148,8 +150,8 @@
                             <div>
                                 <label for="def-modo" class="etiqueta text-sm">Modalidad del Defensor</label>
                                 <select id="def-modo" class="campo campo-compacto">
-                                    <option value="DIRECTO" @selected(($defensor_inicial['p'] ?? 0) <= 0)>Gasto directo / Tercerización (P = $0)</option>
-                                    <option value="ACTIVO" @selected(($defensor_inicial['p'] ?? 0) > 0)>Activo propio existente en uso</option>
+                                    <option value="DIRECTO">Gasto directo / Tercerización (P = $0)</option>
+                                    <option value="ACTIVO" selected>Activo propio existente en uso</option>
                                 </select>
                             </div>
 
@@ -223,8 +225,8 @@
                     </div>
                 </fieldset>
 
-                {{-- Tarjeta Retador --}}
-                <fieldset class="rounded-marca-lg border-2 border-aqua/60 bg-blanco p-6">
+                {{-- retador --}}
+                <fieldset @guest disabled @endguest class="rounded-marca-lg border-2 border-aqua/60 bg-blanco p-6">
                     <legend class="float-left w-full text-lg font-semibold text-azul">
                         Retador (nueva alternativa propuesta)
                     </legend>
@@ -306,9 +308,7 @@
             </div>
         </section>
 
-        {{-- ===================================================================== --}}
-        {{-- PANEL 2: CALCULADORA DE VIDA ECONÓMICA DEL ACTIVO (AÑO ÓPTIMO k*)     --}}
-        {{-- ===================================================================== --}}
+        {{-- calculadora vida economica --}}
         <section aria-labelledby="titulo-panel-vida" class="mt-16 space-y-6 border-t border-linea pt-12">
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <div class="max-w-3xl">
@@ -334,8 +334,8 @@
                 </div>
             </div>
 
-            {{-- Controles generadores de curva de deterioro --}}
-            <fieldset class="rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6">
+            {{-- parametros deterioro --}}
+            <fieldset @guest disabled @endguest class="rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6">
                 <legend class="float-left w-full text-base font-semibold text-azul">Parámetros del activo y proyección de deterioro</legend>
                 <p class="clear-left pt-1 text-xs text-tinta-suave">
                     Ajusta los parámetros globales para proyectar la serie o edita manualmente año por año los valores de mercado (VS_k) y mantenimiento (CAO_k) en la tabla inferior.
@@ -400,7 +400,7 @@
                 </div>
             </fieldset>
 
-            {{-- Indicadores resultado de Vida Económica k* --}}
+            {{-- indicadores vida economica --}}
             <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-marca border border-linea bg-linea lg:grid-cols-4">
                 <div class="bg-azul px-5 py-5 text-blanco">
                     <dt class="text-sm text-azul-100">Vida económica óptima (k*)</dt>
@@ -431,7 +431,7 @@
                 </div>
             </dl>
 
-            {{-- Gráfica SVG interactiva de la curva de CAUE Total, CR(k) y CAO_eq(k) --}}
+            {{-- grafica caue --}}
             <div class="rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6">
                 <div class="flex flex-wrap items-center justify-between gap-4">
                     <div>
@@ -463,7 +463,7 @@
                 </div>
             </div>
 
-            {{-- Tabla interactiva año por año k = 1..N --}}
+            {{-- tabla vida economica --}}
             <div class="overflow-x-auto rounded-marca-lg border border-linea bg-blanco">
                 <table class="w-full min-w-[54rem] border-collapse text-right text-sm tabular-nums">
                     <thead class="border-b border-linea bg-neutro text-xs text-tinta-suave">
@@ -493,6 +493,7 @@
                                                value="{{ number_format($fVida['vs'], 2, '.', '') }}"
                                                data-anio="{{ $fVida['anio'] }}"
                                                data-campo="vs"
+                                               @guest disabled @endguest
                                                aria-label="Valor de salvamento en año {{ $fVida['anio'] }}"
                                                class="vida-fila-input campo campo-compacto text-right tabular-nums" />
                                     </div>
@@ -504,6 +505,7 @@
                                                value="{{ number_format($fVida['cao'], 2, '.', '') }}"
                                                data-anio="{{ $fVida['anio'] }}"
                                                data-campo="cao"
+                                               @guest disabled @endguest
                                                aria-label="Costo anual de operación en año {{ $fVida['anio'] }}"
                                                class="vida-fila-input campo campo-compacto text-right tabular-nums" />
                                     </div>
