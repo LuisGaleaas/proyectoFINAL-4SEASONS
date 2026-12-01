@@ -6,10 +6,13 @@
     @php
         $detalles = $partida->detalles->sortBy(fn ($d) => (float) $d->cargo > 0 ? 0 : 1);
         $diferencia = abs($partida->total_cargo - $partida->total_abono);
+
+        $puedeEditar = auth()->check() && in_array(auth()->user()->role->value, ['admin', 'contador']);
+        $rutaVolverPartidas = $puedeEditar ? route('admin.partidas.index') : route('public.partidas.index');
     @endphp
 
     <div class="mx-auto max-w-5xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
-        <a href="{{ route('admin.partidas.index') }}" class="btn btn-fantasma btn-chico -ml-3">
+        <a href="{{ $rutaVolverPartidas }}" class="btn btn-fantasma btn-chico -ml-3">
             <x-icono nombre="flecha-izq" class="size-4" />
             Volver a partidas
         </a>
@@ -24,22 +27,24 @@
                 </p>
             </div>
 
-            <div class="flex flex-wrap gap-3">
-                <a href="{{ route('admin.partidas.edit', $partida) }}" class="btn btn-primario">
-                    <x-icono nombre="lapiz" class="size-5" />
-                    Editar partida
-                </a>
+            @if ($puedeEditar)
+                <div class="flex flex-wrap gap-3">
+                    <a href="{{ route('admin.partidas.edit', $partida) }}" class="btn btn-primario">
+                        <x-icono nombre="lapiz" class="size-5" />
+                        Editar partida
+                    </a>
 
-                <form method="POST" action="{{ route('admin.partidas.destroy', $partida) }}"
-                      onsubmit="return confirm('¿Eliminar la partida #{{ $partida->asiento }} y todos sus movimientos? Esta acción no se puede deshacer.');">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-peligro">
-                        <x-icono nombre="basura" class="size-5" />
-                        Eliminar
-                    </button>
-                </form>
-            </div>
+                    <form method="POST" action="{{ route('admin.partidas.destroy', $partida) }}"
+                          onsubmit="return confirm('¿Eliminar la partida #{{ $partida->asiento }} y todos sus movimientos? Esta acción no se puede deshacer.');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-peligro">
+                            <x-icono nombre="basura" class="size-5" />
+                            Eliminar
+                        </button>
+                    </form>
+                </div>
+            @endif
         </div>
 
         @if (session('status'))
@@ -54,7 +59,9 @@
                 <x-icono nombre="alerta" class="mt-0.5 size-5" />
                 <p>
                     Esta partida está descuadrada: hay una diferencia de ${{ number_format($diferencia, 2) }} entre cargos y abonos.
-                    <a href="{{ route('admin.partidas.edit', $partida) }}" class="font-medium underline">Corregir movimientos</a>
+                    @if ($puedeEditar)
+                        <a href="{{ route('admin.partidas.edit', $partida) }}" class="font-medium underline">Corregir movimientos</a>
+                    @endif
                 </p>
             </div>
         @endunless

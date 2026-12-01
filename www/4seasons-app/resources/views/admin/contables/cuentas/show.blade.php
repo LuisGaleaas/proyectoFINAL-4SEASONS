@@ -22,10 +22,13 @@
 
         $diferencia = round($sumaDebe - $sumaHaber, 2);
         $contrarioANaturaleza = $saldoFinal < 0;
+
+        $puedeEditar = auth()->check() && in_array(auth()->user()->role->value, ['admin', 'contador']);
+        $rutaVolverCuentas = $puedeEditar ? route('admin.cuentas.index') : route('public.cuentas.index');
     @endphp
 
     <div class="mx-auto max-w-5xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
-        <a href="{{ route('admin.cuentas.index') }}" class="btn btn-fantasma btn-chico -ml-3">
+        <a href="{{ $rutaVolverCuentas }}" class="btn btn-fantasma btn-chico -ml-3">
             <x-icono nombre="flecha-izq" class="size-4" />
             Volver a cuentas
         </a>
@@ -41,31 +44,33 @@
                 </p>
             </div>
 
-            <div class="flex flex-wrap gap-3">
-                <a href="{{ route('admin.cuentas.edit', $cuenta) }}" class="btn btn-primario">
-                    <x-icono nombre="lapiz" class="size-5" />
-                    Editar cuenta
-                </a>
+            @if ($puedeEditar)
+                <div class="flex flex-wrap gap-3">
+                    <a href="{{ route('admin.cuentas.edit', $cuenta) }}" class="btn btn-primario">
+                        <x-icono nombre="lapiz" class="size-5" />
+                        Editar cuenta
+                    </a>
 
-                @if ($totalMovimientos > 0)
-                    <button type="button" disabled
-                            title="Tiene {{ $totalMovimientos }} movimientos en partidas"
-                            class="btn btn-peligro">
-                        <x-icono nombre="basura" class="size-5" />
-                        Eliminar
-                    </button>
-                @else
-                    <form method="POST" action="{{ route('admin.cuentas.destroy', $cuenta) }}"
-                          onsubmit="return confirm('¿Eliminar la cuenta {{ $cuenta->codigo }}? Esta acción no se puede deshacer.');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn btn-peligro">
+                    @if ($totalMovimientos > 0)
+                        <button type="button" disabled
+                                title="Tiene {{ $totalMovimientos }} movimientos en partidas"
+                                class="btn btn-peligro">
                             <x-icono nombre="basura" class="size-5" />
                             Eliminar
                         </button>
-                    </form>
-                @endif
-            </div>
+                    @else
+                        <form method="POST" action="{{ route('admin.cuentas.destroy', $cuenta) }}"
+                              onsubmit="return confirm('¿Eliminar la cuenta {{ $cuenta->codigo }}? Esta acción no se puede deshacer.');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-peligro">
+                                <x-icono nombre="basura" class="size-5" />
+                                Eliminar
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            @endif
         </div>
 
         @if (session('status'))
@@ -117,7 +122,6 @@
 
             <div class="mt-6 overflow-x-auto rounded-marca-lg border border-linea bg-blanco p-6 sm:p-8">
                 <div class="min-w-[36rem]">
-                    
                     <div class="border-b-2 border-azul pb-3 text-center">
                         <p class="text-sm text-tinta-suave tabular-nums">{{ $cuenta->codigo }}</p>
                         <p class="text-lg font-semibold text-azul">{{ $cuenta->cuenta }}</p>
@@ -142,7 +146,8 @@
                                             @if ($izq['inicial'])
                                                 <span class="text-tinta-suave italic">Saldo inicial</span>
                                             @else
-                                                <a href="{{ route('admin.partidas.show', $izq['partida']) }}" class="font-medium text-azul hover:underline">
+                                                @php($rutaPartidaIzq = $puedeEditar ? route('admin.partidas.show', $izq['partida']) : route('public.partidas.show', $izq['partida']))
+                                                <a href="{{ $rutaPartidaIzq }}" class="font-medium text-azul hover:underline">
                                                     Partida #{{ $izq['partida']->asiento }}
                                                 </a>
                                                 <span class="ml-1 text-sm text-tinta-suave tabular-nums">{{ $izq['partida']->fecha->format('d/m/Y') }}</span>
@@ -161,7 +166,8 @@
                                             @if ($der['inicial'])
                                                 <span class="text-tinta-suave italic">Saldo inicial</span>
                                             @else
-                                                <a href="{{ route('admin.partidas.show', $der['partida']) }}" class="font-medium text-azul hover:underline">
+                                                @php($rutaPartidaDer = $puedeEditar ? route('admin.partidas.show', $der['partida']) : route('public.partidas.show', $der['partida']))
+                                                <a href="{{ $rutaPartidaDer }}" class="font-medium text-azul hover:underline">
                                                     Partida #{{ $der['partida']->asiento }}
                                                 </a>
                                                 <span class="ml-1 text-sm text-tinta-suave tabular-nums">{{ $der['partida']->fecha->format('d/m/Y') }}</span>
