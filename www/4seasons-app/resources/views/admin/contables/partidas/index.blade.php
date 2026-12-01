@@ -107,7 +107,7 @@
 
         @if ($hayFiltro)
             <p role="status" class="mt-4 text-[15px] text-tinta-suave">
-                {{ $partidas->count() }} {{ $partidas->count() === 1 ? 'partida' : 'partidas' }} {{ $textoFiltro }}
+                {{ $partidas->total() }} {{ $partidas->total() === 1 ? 'partida' : 'partidas' }} {{ $textoFiltro }}
             </p>
         @endif
 
@@ -234,5 +234,7 @@
                 </div>
             @endforelse
         </div>
+
+        <x-paginacion :paginador="$partidas" nombre="partidas" />
     </div>
 @endsection

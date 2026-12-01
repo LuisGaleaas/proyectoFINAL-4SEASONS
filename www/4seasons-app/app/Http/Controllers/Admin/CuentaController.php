@@ -10,7 +10,10 @@ use App\Services\ImportacionContableService;
 use App\Services\ImportacionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -21,15 +24,42 @@ class CuentaController extends Controller
     /** Zona horaria de la empresa, usada para saber cuál es el mes en curso. */
     private const ZONA_HORARIA_LOCAL = 'America/El_Salvador';
 
-    public function index(Request $request): View
+    /** Cantidad de cuentas que se muestran por página en el catálogo. */
+    private const CUENTAS_POR_PAGINA = 15;
+
+    public function index(Request $request): View|RedirectResponse
     {
         $buscar = trim((string) $request->query('buscar', ''));
         $tipo = TipoCuenta::tryFrom((string) $request->query('tipo', ''));
 
-        $cuentas = Cuenta::withCount('detalles')->orderBy('codigo')->get();
+        $catalogo = Cuenta::withCount('detalles')->orderBy('codigo')->get();
+
+        // La búsqueda por nombre ignora mayúsculas y tildes; como el catálogo es pequeño se filtra en memoria
+        $normalizar = fn (string $texto): string => Str::lower(trim(Str::ascii($texto)));
+        $textoBuscado = $normalizar($buscar);
+
+        $filtradas = $catalogo->filter(
+            fn (Cuenta $cuenta) => ($textoBuscado === '' || str_contains($normalizar($cuenta->cuenta), $textoBuscado))
+                && (! $tipo || $cuenta->tipocuenta === $tipo)
+        )->values();
+
+        $pagina = max(1, Paginator::resolveCurrentPage());
+        $cuentas = (new LengthAwarePaginator(
+            $filtradas->forPage($pagina, self::CUENTAS_POR_PAGINA)->values(),
+            $filtradas->count(),
+            self::CUENTAS_POR_PAGINA,
+            $pagina,
+            ['path' => Paginator::resolveCurrentPath()]
+        ))->withQueryString();
+
+        // Página fuera de rango (por ejemplo, tras eliminar cuentas): se redirige a la última
+        if ($cuentas->isEmpty() && $cuentas->total() > 0) {
+            return redirect()->to($cuentas->url($cuentas->lastPage()));
+        }
 
         return view('admin.contables.cuentas.index', [
             'cuentas' => $cuentas,
+            'totalCatalogo' => $catalogo->count(),
             'buscar' => $buscar,
             'tipo' => $tipo,
         ]);

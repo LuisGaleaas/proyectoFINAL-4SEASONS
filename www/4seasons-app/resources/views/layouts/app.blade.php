@@ -24,7 +24,7 @@
 
         @php
             $rol = auth()->check() ? auth()->user()->role->value : null;
-            $verEvaluacion = is_null($rol) || in_array($rol, ['admin', 'economista']);
+            $verEvaluacion = true;
             $verContabilidad = in_array($rol, ['admin', 'contador']);
 
             $enContabilidad = request()->routeIs(
