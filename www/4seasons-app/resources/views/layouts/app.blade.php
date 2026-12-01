@@ -104,13 +104,6 @@
                                             Estados Financieros
                                         </a>
                                     </li>
-                                    <li>
-                                        <a href="{{ route('admin.importacion.index') }}"
-                                        @if (request()->routeIs('admin.importacion.*')) aria-current="page" @endif
-                                        class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
-                                            Importar CSV / Excel
-                                        </a>
-                                    </li>
                                 </ul>
                             </details>
                         </li>
