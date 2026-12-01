@@ -15,3 +15,5 @@ document.addEventListener('keydown', (event) => {
         });
     }
 });
+
+import "./libro-mayor";
