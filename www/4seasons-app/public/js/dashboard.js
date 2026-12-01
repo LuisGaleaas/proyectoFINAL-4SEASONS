@@ -268,13 +268,13 @@ document.addEventListener("DOMContentLoaded", function () {
                         <th scope="row" class="px-3 py-2 pl-4 font-semibold text-azul tabular-nums">Año ${anio}</th>
                         <td class="px-3 py-2">
                             <div class="campo-unidad">
-                                <input type="number" step="0.01" min="-100" max="1000" value="${ingreso}" data-id="${id}" data-anio="${anio}" data-tipo="ingreso" aria-label="Varianza de ingreso año ${anio}" class="sim-var-input campo campo-compacto tabular-nums" />
+                                <input type="number" step="any" min="-100" max="1000" value="${ingreso}" data-id="${id}" data-anio="${anio}" data-tipo="ingreso" aria-label="Varianza de ingreso año ${anio}" class="sim-var-input campo campo-compacto tabular-nums" />
                                 <span>%</span>
                             </div>
                         </td>
                         <td class="px-3 py-2">
                             <div class="campo-unidad">
-                                <input type="number" step="0.01" min="-100" max="1000" value="${costo}" data-id="${id}" data-anio="${anio}" data-tipo="costo" aria-label="Varianza de costo año ${anio}" class="sim-var-input campo campo-compacto tabular-nums" />
+                                <input type="number" step="any" min="-100" max="1000" value="${costo}" data-id="${id}" data-anio="${anio}" data-tipo="costo" aria-label="Varianza de costo año ${anio}" class="sim-var-input campo campo-compacto tabular-nums" />
                                 <span>%</span>
                             </div>
                         </td>

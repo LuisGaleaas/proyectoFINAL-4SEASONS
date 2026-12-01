@@ -54,13 +54,19 @@
             $oldItem = is_array($oldVarianzas) ? ($oldVarianzas[$anio] ?? null) : null;
             $guardada = $varianzasGuardadas->get($anio);
 
+            $fmtVarForm = static function ($valor): string {
+                $f6 = number_format((float) $valor, 6, '.', '');
+
+                return preg_match('/\.\d{2}[1-9]/', $f6) ? rtrim($f6, '0') : number_format((float) $valor, 2, '.', '');
+            };
+
             $varIng = is_array($oldItem) && array_key_exists('varianza_ingreso_pct', $oldItem)
                 ? ($oldItem['varianza_ingreso_pct'] ?? '0.00')
-                : ($guardada ? number_format((float) $guardada->varianza_ingreso_pct, 2, '.', '') : '0.00');
+                : ($guardada ? $fmtVarForm($guardada->varianza_ingreso_pct) : '0.00');
 
             $varCost = is_array($oldItem) && array_key_exists('varianza_costo_pct', $oldItem)
                 ? ($oldItem['varianza_costo_pct'] ?? '0.00')
-                : ($guardada ? number_format((float) $guardada->varianza_costo_pct, 2, '.', '') : '0.00');
+                : ($guardada ? $fmtVarForm($guardada->varianza_costo_pct) : '0.00');
 
             $varianzasIniciales[$anio] = [
                 'varianza_ingreso_pct' => $varIng === '' ? '0.00' : $varIng,
@@ -317,7 +323,7 @@
                                         <div class="campo-unidad">
                                             <input type="number"
                                                    name="varianzas[{{ $anio }}][varianza_ingreso_pct]"
-                                                   step="0.01"
+                                                   step="any"
                                                    min="-100"
                                                    max="1000"
                                                    value="{{ $var['varianza_ingreso_pct'] }}"
@@ -332,7 +338,7 @@
                                         <div class="campo-unidad">
                                             <input type="number"
                                                    name="varianzas[{{ $anio }}][varianza_costo_pct]"
-                                                   step="0.01"
+                                                   step="any"
                                                    min="-100"
                                                    max="1000"
                                                    value="{{ $var['varianza_costo_pct'] }}"

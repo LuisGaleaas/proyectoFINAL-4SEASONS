@@ -3,9 +3,7 @@
 namespace App\Services;
 
 use App\Enums\TipoCuenta;
-use App\Enums\TipoDocumento;
 use App\Models\Cuenta;
-use App\Models\Partida;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -238,100 +236,6 @@ class ImportacionContableService
         return $negativo ? -(float) $limpio : (float) $limpio;
     }
 
-    /**
-     * Importa partidas contables y sus detalles desde CSV o XLSX.
-     * Valida partida doble (Debe = Haber) por cada asiento antes de guardar.
-     */
-    public function importarPartidas(UploadedFile $archivo, int $usuarioId): int
-    {
-        $filas = $this->leerArchivoTabular($archivo);
-        $cuentasPorCodigo = Cuenta::pluck('id', 'codigo');
-        $gruposAsientos = [];
-
-        foreach ($filas as $numFila => $fila) {
-            $linea = $numFila + 2;
-            $asiento = trim((string) ($fila['asiento'] ?? ''));
-            $codigoCuenta = trim((string) ($fila['codigo_cuenta'] ?? ''));
-
-            if ($asiento === '' && $codigoCuenta === '') {
-                continue;
-            }
-
-            if ($asiento === '' || !is_numeric($asiento)) {
-                throw new RuntimeException("Fila {$linea}: el número de 'asiento' es obligatorio.");
-            }
-
-            if (!isset($cuentasPorCodigo[$codigoCuenta])) {
-                throw new RuntimeException("Fila {$linea}: la cuenta '{$codigoCuenta}' no existe en el catálogo.");
-            }
-
-            $cargo = round((float) str_replace([',', '$'], '', (string) ($fila['cargo'] ?? 0)), 2);
-            $abono = round((float) str_replace([',', '$'], '', (string) ($fila['abono'] ?? 0)), 2);
-
-            if ($cargo < 0 || $abono < 0 || ($cargo == 0.0 && $abono == 0.0)) {
-                throw new RuntimeException("Fila {$linea}: debe indicar un monto positivo en 'cargo' o 'abono'.");
-            }
-
-            $tipoDoc = trim((string) ($fila['tipodocumento'] ?? 'Otro'));
-            if (!in_array($tipoDoc, TipoDocumento::valores(), true)) {
-                $tipoDoc = 'Otro';
-            }
-
-            $numAsiento = (int) $asiento;
-
-            if (!isset($gruposAsientos[$numAsiento])) {
-                $gruposAsientos[$numAsiento] = [
-                    'asiento' => $numAsiento,
-                    'fecha' => trim((string) ($fila['fecha'] ?? now()->toDateString())),
-                    'concepto' => trim((string) ($fila['concepto'] ?? "Asiento #{$numAsiento}")),
-                    'tipodocumento' => $tipoDoc,
-                    'numerodocumento' => trim((string) ($fila['numerodocumento'] ?? "P-{$numAsiento}")),
-                    'detalles' => [],
-                ];
-            }
-
-            $gruposAsientos[$numAsiento]['detalles'][] = [
-                'cuenta_id' => $cuentasPorCodigo[$codigoCuenta],
-                'cargo' => $cargo,
-                'abono' => $abono,
-            ];
-        }
-
-        if (empty($gruposAsientos)) {
-            throw new RuntimeException('El archivo no contiene filas válidas para importar.');
-        }
-
-        DB::transaction(function () use ($gruposAsientos, $usuarioId) {
-            foreach ($gruposAsientos as $numAsiento => $datos) {
-                $totalCargos = round(array_sum(array_column($datos['detalles'], 'cargo')), 2);
-                $totalAbonos = round(array_sum(array_column($datos['detalles'], 'abono')), 2);
-
-                if (abs($totalCargos - $totalAbonos) >= 0.01) {
-                    throw new RuntimeException(
-                        "El asiento #{$numAsiento} no cuadra: Cargos (\${$totalCargos}) ≠ Abonos (\${$totalAbonos})."
-                    );
-                }
-
-                $partida = Partida::updateOrCreate(
-                    ['asiento' => $numAsiento],
-                    [
-                        'fecha' => $datos['fecha'],
-                        'concepto' => $datos['concepto'],
-                        'tipodocumento' => $datos['tipodocumento'],
-                        'numerodocumento' => $datos['numerodocumento'],
-                        'usuario_id' => $usuarioId,
-                    ]
-                );
-
-                $partida->detalles()->delete();
-                foreach ($datos['detalles'] as $detalle) {
-                    $partida->detalles()->create($detalle);
-                }
-            }
-        });
-
-        return count($gruposAsientos);
-    }
 
     /**
      * Lee CSV (delimitado por coma o punto y coma) o Excel (.xlsx)

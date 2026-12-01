@@ -25,8 +25,8 @@ class VarianzaAnual extends Model
     {
         return [
             'anio' => 'integer',
-            'varianza_ingreso_pct' => 'decimal:2',
-            'varianza_costo_pct' => 'decimal:2',
+            'varianza_ingreso_pct' => 'decimal:6',
+            'varianza_costo_pct' => 'decimal:6',
         ];
     }
 

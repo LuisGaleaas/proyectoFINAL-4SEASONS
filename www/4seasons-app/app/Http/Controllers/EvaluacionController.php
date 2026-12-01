@@ -32,6 +32,7 @@ class EvaluacionController extends Controller
         }
 
         $alternativas = AlternativaInversion::with([
+            'empresa:id,nombre,giro,tasa_impuesto',
             'evidencias:id,alternativa_id,tipo,descripcion,archivo',
             'costos:id,alternativa_id,concepto,monto_anual,fuente_evidencia_id,fuente_nota',
             'fuentesDatos:id,alternativa_id,dato,fuente_evidencia_id,fuente_nota',
@@ -39,7 +40,7 @@ class EvaluacionController extends Controller
         ])->orderBy('id')->get();
 
         $empresa = Empresa::select(['id', 'nombre', 'giro', 'tasa_impuesto'])->first();
-        $tasaIsr = $empresa ? (float) $empresa->tasa_impuesto : 30.0;
+        $tasaIsrGlobal = $empresa ? (float) $empresa->tasa_impuesto : 30.0;
 
         // Detectar si existen alternativas con vidas útiles diferentes para aplicar Ecuación (9.6)
         $vidas = $alternativas->pluck('vida_util_anios')->map(fn ($v) => max(1, (int) $v));
@@ -53,6 +54,7 @@ class EvaluacionController extends Controller
         $mejorPuntaje = $modoFlujosNetosGlobal ? -INF : INF;
 
         foreach ($alternativas as $alt) {
+            $tasaIsr = $alt->empresa ? (float) $alt->empresa->tasa_impuesto : $tasaIsrGlobal;
             $evidenciasPorId = $alt->evidencias->keyBy('id');
             foreach ($alt->costos as $costo) {
                 $costo->setRelation('fuenteEvidencia', $costo->fuente_evidencia_id ? $evidenciasPorId->get($costo->fuente_evidencia_id) : null);
@@ -312,10 +314,11 @@ class EvaluacionController extends Controller
             'tasa_tmar',
         ]);
 
-        // Precargar Defensor (alternativa actual sin inversión / tercerizada si existe, o escenario base de envíos 4Seasons)
+        // Precargar Defensor (Alternativa 1 oficial: Envíos C807 solo lectura)
         $altDefensor = $alternativas->first(fn (AlternativaInversion $a) => (float) $a->inversion_inicial <= 0.0);
         $defensorInicial = $altDefensor
             ? [
+                'alternativa_id' => $altDefensor->id,
                 'nombre' => $altDefensor->nombre,
                 'modo' => 'DIRECTO',
                 'p' => (float) $altDefensor->inversion_inicial,
@@ -325,13 +328,14 @@ class EvaluacionController extends Controller
                 'ingresos' => (float) $altDefensor->ingreso_anual,
             ]
             : [
-                'nombre' => 'Servicio tercerizado de envíos (Status quo)',
+                'alternativa_id' => null,
+                'nombre' => 'Situación Actual — Envíos C807 (Defensor)',
                 'modo' => 'DIRECTO',
                 'p' => 0.0,
                 'vs' => 0.0,
-                'n' => 5,
-                'cao' => 2640.00,
-                'ingresos' => 0.0,
+                'n' => 6,
+                'cao' => 840.00,
+                'ingresos' => 840.00,
             ];
 
         // Precargar Retador (primera alternativa con inversión > 0, o la primera registrada, o escenario motocicleta propia)

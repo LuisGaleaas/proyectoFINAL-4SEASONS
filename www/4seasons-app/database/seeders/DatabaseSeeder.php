@@ -40,8 +40,10 @@ class DatabaseSeeder extends Seeder
         //Descomenta estas líneas solo si ejecutas migrate:fresh
         
         $this->call([
+            EmpresaSeeder::class,
             CuentaSeeder::class,
             PartidaSeeder::class,
+            AlternativaInversionSeeder::class,
         ]);
     }
 }

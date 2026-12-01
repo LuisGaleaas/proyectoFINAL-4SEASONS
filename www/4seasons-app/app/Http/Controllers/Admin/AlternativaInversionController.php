@@ -180,12 +180,12 @@ class AlternativaInversionController extends Controller
             $item = $varianzasInput[$anio] ?? $varianzasInput[(string) $anio] ?? [];
 
             $varIngreso = isset($item['varianza_ingreso_pct']) && $item['varianza_ingreso_pct'] !== ''
-                ? round((float) $item['varianza_ingreso_pct'], 2)
-                : 0.00;
+                ? round((float) $item['varianza_ingreso_pct'], 6)
+                : 0.000000;
 
             $varCosto = isset($item['varianza_costo_pct']) && $item['varianza_costo_pct'] !== ''
-                ? round((float) $item['varianza_costo_pct'], 2)
-                : 0.00;
+                ? round((float) $item['varianza_costo_pct'], 6)
+                : 0.000000;
 
             $alternativa->varianzasAnuales()->updateOrCreate(
                 ['anio' => $anio],

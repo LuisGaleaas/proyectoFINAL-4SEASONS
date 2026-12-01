@@ -54,17 +54,17 @@ class VarianzasAnualesTest extends TestCase
         $this->assertCount(4, $varianzas);
         $this->assertEquals([1, 2, 3, 4], $varianzas->pluck('anio')->all());
 
-        $this->assertSame('10.00', (string) $varianzas[0]->varianza_ingreso_pct);
-        $this->assertSame('-5.00', (string) $varianzas[0]->varianza_costo_pct);
+        $this->assertEqualsWithDelta(10.0, (float) $varianzas[0]->varianza_ingreso_pct, 1e-6);
+        $this->assertEqualsWithDelta(-5.0, (float) $varianzas[0]->varianza_costo_pct, 1e-6);
 
-        $this->assertSame('0.00', (string) $varianzas[1]->varianza_ingreso_pct);
-        $this->assertSame('0.00', (string) $varianzas[1]->varianza_costo_pct);
+        $this->assertEqualsWithDelta(0.0, (float) $varianzas[1]->varianza_ingreso_pct, 1e-6);
+        $this->assertEqualsWithDelta(0.0, (float) $varianzas[1]->varianza_costo_pct, 1e-6);
 
-        $this->assertSame('0.00', (string) $varianzas[2]->varianza_ingreso_pct);
-        $this->assertSame('0.00', (string) $varianzas[2]->varianza_costo_pct);
+        $this->assertEqualsWithDelta(0.0, (float) $varianzas[2]->varianza_ingreso_pct, 1e-6);
+        $this->assertEqualsWithDelta(0.0, (float) $varianzas[2]->varianza_costo_pct, 1e-6);
 
-        $this->assertSame('-15.00', (string) $varianzas[3]->varianza_ingreso_pct);
-        $this->assertSame('20.00', (string) $varianzas[3]->varianza_costo_pct);
+        $this->assertEqualsWithDelta(-15.0, (float) $varianzas[3]->varianza_ingreso_pct, 1e-6);
+        $this->assertEqualsWithDelta(20.0, (float) $varianzas[3]->varianza_costo_pct, 1e-6);
     }
 
     public function test_al_editar_vida_util_agrega_en_cero_o_elimina_excedentes(): void
@@ -109,8 +109,8 @@ class VarianzasAnualesTest extends TestCase
 
         $varianzasExpand = $alt->varianzasAnuales()->orderBy('anio')->get();
         $this->assertCount(5, $varianzasExpand);
-        $this->assertSame('0.00', (string) $varianzasExpand[3]->varianza_ingreso_pct);
-        $this->assertSame('0.00', (string) $varianzasExpand[4]->varianza_costo_pct);
+        $this->assertEqualsWithDelta(0.0, (float) $varianzasExpand[3]->varianza_ingreso_pct, 1e-6);
+        $this->assertEqualsWithDelta(0.0, (float) $varianzasExpand[4]->varianza_costo_pct, 1e-6);
 
         // Reducir vida útil de 5 a 2 años (debe eliminar años 3, 4 y 5)
         $this->actingAs($user)->put(route('admin.alternativas.update', $alt), [
