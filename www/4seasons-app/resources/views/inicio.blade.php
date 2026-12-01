@@ -19,10 +19,6 @@
                    class="inline-flex min-h-12 items-center justify-center rounded-marca-sm bg-aqua px-6 text-base font-medium text-azul-900 transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:bg-aqua-600 active:translate-y-px">
                     Ir al tablero de evaluación
                 </a>
-                <a href="#metodologia"
-                   class="rounded-sm py-1 font-medium underline decoration-azul/30 decoration-1 underline-offset-[0.2em] transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:decoration-azul">
-                    Ver la metodología
-                </a>
             </div>
         </div>
 

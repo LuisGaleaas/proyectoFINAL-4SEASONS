@@ -13,9 +13,7 @@ use App\Http\Controllers\Admin\PartidaController;
 use App\Http\Controllers\EvaluacionController;
 use Illuminate\Support\Facades\Route;
 
-// =========================================================================
-// 1. RUTAS PÚBLICAS (Solo lectura: cualquier usuario puede indagar todo)
-// =========================================================================
+// RUTAS PÚBLICAS (Solo lectura: cualquier usuario puede indagar todo)
 Route::get('/', [EvaluacionController::class, 'inicio'])->name('inicio');
 Route::get('/dashboard', [EvaluacionController::class, 'dashboard'])->name('dashboard');
 Route::get('/reemplazo', [EvaluacionController::class, 'reemplazo'])->name('reemplazo');
@@ -29,16 +27,13 @@ Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])
 Route::get('/estados-financieros/exportar-excel', [EstadoFinancieroController::class, 'exportarExcel'])->name('public.estados-financieros.excel');
 Route::get('/estados-financieros/exportar-csv', [EstadoFinancieroController::class, 'exportarCsv'])->name('public.estados-financieros.csv');
 
-// =========================================================================
-// 2. AUTENTICACIÓN
-// =========================================================================
+// AUTENTICACIÓN
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// =========================================================================
-// 3. PANEL ADMINISTRATIVO Y CRUD (Protegido con login, roles y sin caché)
-// =========================================================================
+
+//PANEL ADMINISTRATIVO Y CRUD (Protegido con login, roles y sin caché)
 Route::middleware(['auth', 'prevent-back-history'])->prefix('admin')->name('admin.')->group(function () {
 
     // Panel principal administrativo
