@@ -1,0 +1,43 @@
+@media print {
+            @page {
+                size: letter portrait;
+                margin: 1.2cm;
+            }
+
+            body {
+                background: #ffffff !important;
+                color: #1F2856 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            /* Garantizar contraste nítido en cabeceras azules y totales */
+            header.bg-azul {
+                background-color: #1F2856 !important;
+                color: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            header.bg-azul h2,
+            header.bg-azul p,
+            header.bg-azul span {
+                color: #ffffff !important;
+            }
+
+            /* Evitar que un estado financiero se corte a la mitad entre páginas */
+            [data-ef-panel] {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                margin-bottom: 1.25rem !important;
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+
+            /* Logo nítido en impresión */
+            .logo-print {
+                width: 150px !important;
+                height: auto !important;
+                image-rendering: crisp-edges;
+            }
+        }

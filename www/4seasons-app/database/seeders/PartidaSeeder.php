@@ -31,8 +31,7 @@ class PartidaSeeder extends Seeder
                 'numerodocumento' => 'P-01',
                 'detalles' => [
                     ['1101', 12570.00, 0],
-                    ['4101', 0, 12500.00],
-                    ['4102', 0, 70.00],
+                    ['4101', 0, 12570.00],
                 ],
             ],
             [

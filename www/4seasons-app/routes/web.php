@@ -13,38 +13,38 @@ use App\Http\Controllers\Admin\PartidaController;
 use App\Http\Controllers\EvaluacionController;
 use Illuminate\Support\Facades\Route;
 
-// =========================================================================
-// 1. RUTAS PÚBLICAS (Solo lectura: cualquier usuario puede indagar todo)
-// =========================================================================
+//inicio
 Route::get('/', [EvaluacionController::class, 'inicio'])->name('inicio');
+
+//economista y usuario sin loguear (bloquea al contable en el controlador)
 Route::get('/dashboard', [EvaluacionController::class, 'dashboard'])->name('dashboard');
 Route::get('/reemplazo', [EvaluacionController::class, 'reemplazo'])->name('reemplazo');
 
-// Consulta pública de Contabilidad (sin login, sin edición)
-Route::get('/cuentas', [CuentaController::class, 'index'])->name('public.cuentas.index');
-Route::get('/cuentas/{cuenta}', [CuentaController::class, 'show'])->name('public.cuentas.show');
-Route::get('/partidas', [PartidaController::class, 'index'])->name('public.partidas.index');
-Route::get('/partidas/{partida}', [PartidaController::class, 'show'])->name('public.partidas.show');
-Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])->name('public.estados-financieros.index');
-Route::get('/estados-financieros/exportar-excel', [EstadoFinancieroController::class, 'exportarExcel'])->name('public.estados-financieros.excel');
-Route::get('/estados-financieros/exportar-csv', [EstadoFinancieroController::class, 'exportarCsv'])->name('public.estados-financieros.csv');
+//contable (solo admin y contable; usuario sin login -> login, economista -> 403)
+Route::middleware(['auth', 'prevent-back-history', 'role:' . UserRole::ADMIN->value . ',' . UserRole::CONTADOR->value])->group(function () {
+    Route::get('/cuentas', [CuentaController::class, 'index'])->name('public.cuentas.index');
+    Route::get('/cuentas/{cuenta}', [CuentaController::class, 'show'])->name('public.cuentas.show');
+    Route::get('/partidas', [PartidaController::class, 'index'])->name('public.partidas.index');
+    Route::get('/partidas/{partida}', [PartidaController::class, 'show'])->name('public.partidas.show');
+    Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])->name('public.estados-financieros.index');
+    Route::get('/estados-financieros/exportar-excel', [EstadoFinancieroController::class, 'exportarExcel'])->name('public.estados-financieros.excel');
+    Route::get('/estados-financieros/exportar-csv', [EstadoFinancieroController::class, 'exportarCsv'])->name('public.estados-financieros.csv');
+});
 
-// =========================================================================
-// 2. AUTENTICACIÓN
-// =========================================================================
+//autenticación
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// =========================================================================
-// 3. PANEL ADMINISTRATIVO Y CRUD (Protegido con login, roles y sin caché)
-// =========================================================================
+//panel administrativo y crud
 Route::middleware(['auth', 'prevent-back-history'])->prefix('admin')->name('admin.')->group(function () {
 
-    // Panel principal administrativo
-    Route::get('/', [AdminDashboardController::class, 'index'])->name('index');
+    //solo admin entra al panel general /admin (contable y economista reciben 403 si pegan /admin)
+    Route::middleware('role:' . UserRole::ADMIN->value)->group(function () {
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('index');
+    });
 
-    // Ingeniería Económica (Admin y Economista): CRUD Empresa, Alternativas y Evidencias
+    //economista y admin
     Route::middleware('role:' . UserRole::ADMIN->value . ',' . UserRole::ECONOMISTA->value)->group(function () {
         Route::get('/empresas/create', [EmpresaController::class, 'create'])->name('empresas.create');
         Route::post('/empresas', [EmpresaController::class, 'store'])->name('empresas.store');
@@ -61,7 +61,7 @@ Route::middleware(['auth', 'prevent-back-history'])->prefix('admin')->name('admi
         Route::delete('/evidencias/{evidencia}', [EvidenciaDocumentalController::class, 'destroy'])->name('evidencias.destroy');
     });
 
-    // Sistemas Contables (Admin y Contador): CRUD Cuentas T, Partidas, Estados e Importación
+    //contable y admin
     Route::middleware('role:' . UserRole::ADMIN->value . ',' . UserRole::CONTADOR->value)->group(function () {
         Route::get('/cuentas', [CuentaController::class, 'index'])->name('cuentas.index');
         Route::get('/cuentas/create', [CuentaController::class, 'create'])->name('cuentas.create');

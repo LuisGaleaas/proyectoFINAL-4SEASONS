@@ -24,9 +24,8 @@
 
         @php
             $rol = auth()->check() ? auth()->user()->role->value : null;
-            $esPublicoOAdmin = is_null($rol) || $rol === 'admin';
-            $verEvaluacion = $esPublicoOAdmin || $rol === 'economista';
-            $verContabilidad = $esPublicoOAdmin || $rol === 'contador';
+            $verEvaluacion = is_null($rol) || in_array($rol, ['admin', 'economista']);
+            $verContabilidad = in_array($rol, ['admin', 'contador']);
         @endphp
 
         <header class="print:hidden">
@@ -38,15 +37,13 @@
                 </a>
 
                 <ul class="order-3 flex w-full gap-5 text-[15px] whitespace-nowrap sm:gap-7 sm:order-none sm:mr-auto sm:w-auto">
-                    @if ($esPublicoOAdmin)
-                        <li>
-                            <a href="{{ route('inicio') }}"
-                               @if (request()->routeIs('inicio')) aria-current="page" @endif
-                               class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
-                                Inicio
-                            </a>
-                        </li>
-                    @endif
+                    <li>
+                        <a href="{{ route('inicio') }}"
+                           @if (request()->routeIs('inicio')) aria-current="page" @endif
+                           class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
+                            Inicio
+                        </a>
+                    </li>
 
                     @if ($verEvaluacion)
                         <li>
@@ -56,20 +53,11 @@
                              Tablero de evaluación
                             </a>
                         </li>
-                    @endif
-
-                    @if ($esPublicoOAdmin)
                         <li>
                             <a href="{{ route('reemplazo') }}"
                              @if (request()->routeIs('reemplazo')) aria-current="page" @endif
                              class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul aria-[current=page]:underline aria-[current=page]:decoration-aqua aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[0.25em]">
                              Reemplazo y vida económica
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{{ route('inicio') }}#metodologia"
-                               class="rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul">
-                                Metodología
                             </a>
                         </li>
                     @endif
@@ -109,17 +97,13 @@
                                             Estados Financieros
                                         </a>
                                     </li>
-                                    @auth
-                                        @if (in_array($rol, ['admin', 'contador']))
-                                            <li>
-                                                <a href="{{ route('admin.importacion.index') }}"
-                                                @if (request()->routeIs('admin.importacion.*')) aria-current="page" @endif
-                                                class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
-                                                    Importar CSV / Excel
-                                                </a>
-                                            </li>
-                                        @endif
-                                    @endauth
+                                    <li>
+                                        <a href="{{ route('admin.importacion.index') }}"
+                                        @if (request()->routeIs('admin.importacion.*')) aria-current="page" @endif
+                                        class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
+                                            Importar CSV / Excel
+                                        </a>
+                                    </li>
                                 </ul>
                             </details>
                         </li>
@@ -127,14 +111,27 @@
                 </ul>
 
                 <div class="flex items-center gap-3">
-                    <a href="{{ url('/admin') }}"
-                       class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
-                        @auth
-                            Panel ({{ ucfirst($rol) }})
-                        @else
+                    @if ($rol === 'admin')
+                        <a href="{{ url('/admin') }}"
+                           class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
+                            Panel (Admin)
+                        </a>
+                    @elseif ($rol === 'economista')
+                        <a href="{{ route('admin.alternativas.create') }}"
+                           class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
+                            Panel (Economista)
+                        </a>
+                    @elseif ($rol === 'contador')
+                        <a href="{{ route('admin.partidas.create') }}"
+                           class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
+                            Panel (Contador)
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}"
+                           class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
                             Acceso administrativo
-                        @endauth
-                    </a>
+                        </a>
+                    @endif
 
                     @auth
                         <form method="POST" action="{{ route('logout') }}">
@@ -178,12 +175,6 @@
             </div>
         </footer>
 
-        <script>
-            window.addEventListener('pageshow', function (event) {
-                if (event.persisted || (window.performance && window.performance.navigation.type === 2)) {
-                    window.location.reload();
-                }
-            });
-        </script>
+        <script src="{{ asset('js/app.js') }}" defer></script>
     </body>
 </html>

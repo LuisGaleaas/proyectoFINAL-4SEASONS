@@ -25,11 +25,14 @@ class EstadoFinancieroController extends Controller
     {
         $empresa = Empresa::first();
         $tasaIsr = $empresa ? (float) $empresa->tasa_impuesto : 30.0;
-        $fechaCorte = $request->query('fecha_corte');
 
-        $estados = $this->estadosService->generar($fechaCorte, $tasaIsr);
+        $estados = $this->estadosService->generar(
+            $request->query('fecha_inicio'),
+            $request->query('fecha_corte'),
+            $tasaIsr
+        );
 
-        return view('admin.estados-financieros.index', [
+        return view('admin.contables.estados-financieros.index', [
             'empresa' => $empresa,
             'estados' => $estados,
         ]);
@@ -39,9 +42,16 @@ class EstadoFinancieroController extends Controller
     {
         $empresa = Empresa::first();
         $tasaIsr = $empresa ? (float) $empresa->tasa_impuesto : 30.0;
-        $estados = $this->estadosService->generar($request->query('fecha_corte'), $tasaIsr);
+
+        $estados = $this->estadosService->generar(
+            $request->query('fecha_inicio'),
+            $request->query('fecha_corte'),
+            $tasaIsr
+        );
+
         $estadoFiltro = $this->normalizarEstado($request->query('estado'));
-        $fecha = Carbon::parse($estados['fecha_corte'])->format('Y-m-d');
+        $fechaIni = Carbon::parse($estados['fecha_inicio'])->format('Y-m-d');
+        $fechaFin = Carbon::parse($estados['fecha_corte'])->format('Y-m-d');
         $nombreEmpresa = $empresa->nombre ?? '4Seasons';
         $sufijo = $estadoFiltro === 'todos' ? 'estados_financieros' : "estado_{$estadoFiltro}";
 
@@ -51,7 +61,9 @@ class EstadoFinancieroController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM UTF-8 para Excel
 
-            fputcsv($out, ["{$nombreEmpresa} - REPORTES CONTABLES (USD) - CORTE AL {$estados['fecha_corte']}"]);
+            fputcsv($out, [
+                "{$nombreEmpresa} - REPORTES CONTABLES (USD) - DEL {$estados['fecha_inicio']} AL {$estados['fecha_corte']}",
+            ]);
             fputcsv($out, []);
 
             foreach ($hojas as $tituloHoja => $filas) {
@@ -63,7 +75,7 @@ class EstadoFinancieroController extends Controller
             }
 
             fclose($out);
-        }, "{$sufijo}_{$fecha}.csv", [
+        }, "{$sufijo}_{$fechaIni}_a_{$fechaFin}.csv", [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
@@ -72,9 +84,16 @@ class EstadoFinancieroController extends Controller
     {
         $empresa = Empresa::first();
         $tasaIsr = $empresa ? (float) $empresa->tasa_impuesto : 30.0;
-        $estados = $this->estadosService->generar($request->query('fecha_corte'), $tasaIsr);
+
+        $estados = $this->estadosService->generar(
+            $request->query('fecha_inicio'),
+            $request->query('fecha_corte'),
+            $tasaIsr
+        );
+
         $estadoFiltro = $this->normalizarEstado($request->query('estado'));
-        $fecha = Carbon::parse($estados['fecha_corte'])->format('Y-m-d');
+        $fechaIni = Carbon::parse($estados['fecha_inicio'])->format('Y-m-d');
+        $fechaFin = Carbon::parse($estados['fecha_corte'])->format('Y-m-d');
         $sufijo = $estadoFiltro === 'todos' ? 'estados_financieros' : "estado_{$estadoFiltro}";
 
         $hojas = $this->construirHojasDatos($estados, $estadoFiltro);
@@ -135,7 +154,7 @@ class EstadoFinancieroController extends Controller
             . "<sheets>{$wbSheets}</sheets>"
             . '</workbook>');
 
-        // xl/styles.xml (Estilo 1 = Encabezado Azul 4Seasons, Estilo 2 = Moneda USD)
+        // xl/styles.xml (Estilo 1 = Encabezado Azul 4Seasons con texto blanco negrita, Estilo 2 = Moneda USD)
         $zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             . '<numFmts count="1"><numFmt numFmtId="164" formatCode="$#,##0.00;($#,##0.00);&quot;-&quot;"/></numFmts>'
@@ -157,7 +176,7 @@ class EstadoFinancieroController extends Controller
             . '</cellXfs>'
             . '</styleSheet>');
 
-        // Hojas individuales
+        // Hojas individuales (xl/worksheets/sheet1..N.xml)
         $sheetNum = 1;
         foreach ($hojas as $filas) {
             $rowsXml = '';
@@ -197,7 +216,7 @@ class EstadoFinancieroController extends Controller
         $zip->close();
 
         return response()
-            ->download($tmpFile, "{$sufijo}_{$fecha}.xlsx", [
+            ->download($tmpFile, "{$sufijo}_{$fechaIni}_a_{$fechaFin}.xlsx", [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ])
             ->deleteFileAfterSend(true);
@@ -218,21 +237,22 @@ class EstadoFinancieroController extends Controller
 
         if ($filtro === 'todos' || $filtro === 'resultados') {
             $hojaResultados = [
-                ['Código', 'Cuenta / Concepto', 'Monto (USD)'],
-                ['', 'INGRESOS DE ACTIVIDADES ORDINARIAS', ''],
+                ['Código', 'Cuenta / Concepto', 'Monto del Período (USD)'],
+                ['', "DEL {$estados['fecha_inicio']} AL {$estados['fecha_corte']}", ''],
+                ['', 'VENTAS DE ACTIVIDADES ORDINARIAS', ''],
             ];
-            foreach ($res['ingresos'] as $c) {
-                $hojaResultados[] = [$c['codigo'], $c['cuenta'], (float) $c['saldo_final']];
+            foreach ($res['ventas'] as $c) {
+                $hojaResultados[] = [$c['codigo'], $c['cuenta'], (float) $c['movimiento_periodo']];
             }
-            $hojaResultados[] = ['', 'Total Ingresos Ordinarios', (float) $res['total_ingresos']];
+            $hojaResultados[] = ['', 'Total Ventas Ordinarios', (float) $res['total_ventas']];
             $hojaResultados[] = ['', '(-) COSTO DE VENTAS', ''];
             foreach ($res['costos'] as $c) {
-                $hojaResultados[] = [$c['codigo'], $c['cuenta'], -(float) $c['saldo_final']];
+                $hojaResultados[] = [$c['codigo'], $c['cuenta'], -(float) $c['movimiento_periodo']];
             }
             $hojaResultados[] = ['', 'UTILIDAD BRUTA EN VENTAS', (float) $res['utilidad_bruta']];
             $hojaResultados[] = ['', '(-) GASTOS DE OPERACIÓN', ''];
             foreach ($res['gastos'] as $c) {
-                $hojaResultados[] = [$c['codigo'], $c['cuenta'], -(float) $c['saldo_final']];
+                $hojaResultados[] = [$c['codigo'], $c['cuenta'], -(float) $c['movimiento_periodo']];
             }
             $hojaResultados[] = ['', 'Total Gastos de Operación', -(float) $res['total_gastos']];
             $hojaResultados[] = ['', 'Utilidad (Pérdida) Antes de Impuestos', (float) $res['utilidad_antes_impuestos']];
@@ -244,17 +264,22 @@ class EstadoFinancieroController extends Controller
 
         if ($filtro === 'todos' || $filtro === 'patrimonio') {
             $todas['2. Cambios Patrimonio'] = [
-                ['Concepto', 'Capital Social (3101)', 'Resultados del Período', 'Total Patrimonio (USD)'],
-                ['Saldo inicial del período', (float) $pat['capital_inicial'], 0.00, (float) $pat['capital_inicial']],
+                ['Concepto', 'Capital Social (3101)', 'Resultados Acum. y Período', 'Total Patrimonio (USD)'],
+                ['Saldo de apertura del período', (float) $pat['capital_inicial'], (float) ($pat['resultados_anteriores'] ?? 0), (float) ($pat['capital_inicial'] + ($pat['resultados_anteriores'] ?? 0))],
                 ['Aportes / movimientos directos de capital', (float) $pat['aportes_adicionales'], 0.00, (float) $pat['aportes_adicionales']],
                 ['Resultado integral del período', 0.00, (float) $pat['resultado_periodo'], (float) $pat['resultado_periodo']],
-                ['SALDO FINAL DEL PATRIMONIO NETO', (float) ($pat['capital_inicial'] + $pat['aportes_adicionales']), (float) $pat['resultado_periodo'], (float) $pat['patrimonio_final']],
+                [
+                    'SALDO FINAL DEL PATRIMONIO NETO',
+                    (float) ($pat['capital_inicial'] + $pat['aportes_adicionales']),
+                    (float) (($pat['resultados_anteriores'] ?? 0) + $pat['resultado_periodo']),
+                    (float) $pat['patrimonio_final'],
+                ],
             ];
         }
 
         if ($filtro === 'todos' || $filtro === 'balance') {
             $hojaBalance = [
-                ['Código', 'Cuenta / Rubro', 'Saldo (USD)'],
+                ['Código', 'Cuenta / Rubro', "Saldo al {$estados['fecha_corte']} (USD)"],
                 ['', 'ACTIVO CORRIENTE', ''],
             ];
             foreach ($bal['activos_corrientes'] as $c) {
@@ -272,10 +297,20 @@ class EstadoFinancieroController extends Controller
                 $hojaBalance[] = [$c['codigo'], $c['cuenta'], (float) $c['monto_balance']];
             }
             $hojaBalance[] = ['', 'Total Pasivo Corriente', (float) $bal['total_pasivo_corriente']];
+            if ($bal['pasivos_no_corrientes']->isNotEmpty()) {
+                $hojaBalance[] = ['', 'PASIVO NO CORRIENTE', ''];
+                foreach ($bal['pasivos_no_corrientes'] as $c) {
+                    $hojaBalance[] = [$c['codigo'], $c['cuenta'], (float) $c['monto_balance']];
+                }
+                $hojaBalance[] = ['', 'Total Pasivo No Corriente', (float) $bal['total_pasivo_no_corriente']];
+            }
             $hojaBalance[] = ['', 'TOTAL PASIVOS', (float) $bal['total_pasivo']];
             $hojaBalance[] = ['', 'PATRIMONIO NETO', ''];
             foreach ($pat['cuentas'] as $c) {
                 $hojaBalance[] = [$c['codigo'], $c['cuenta'], (float) $c['saldo_final']];
+            }
+            if (abs($bal['resultados_anteriores'] ?? 0) >= 0.01) {
+                $hojaBalance[] = ['3200', 'Resultados Acumulados Anteriores', (float) $bal['resultados_anteriores']];
             }
             $hojaBalance[] = ['3201', 'Resultado del Período', (float) $pat['resultado_periodo']];
             $hojaBalance[] = ['', 'Total Patrimonio Neto', (float) $bal['patrimonio_final']];
