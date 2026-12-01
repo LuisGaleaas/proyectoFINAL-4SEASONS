@@ -16,16 +16,18 @@ use Illuminate\Support\Facades\Route;
 //inicio
 Route::get('/', [EvaluacionController::class, 'inicio'])->name('inicio');
 
-//economista y usuario sin loguear (bloquea al contable en el controlador)
+//economista y usuario sin loguear
 Route::get('/dashboard', [EvaluacionController::class, 'dashboard'])->name('dashboard');
 Route::get('/reemplazo', [EvaluacionController::class, 'reemplazo'])->name('reemplazo');
 
-//contable (solo admin y contable; usuario sin login -> login, economista -> 403)
+
+//contable (solo admin y contable)
 Route::middleware(['auth', 'prevent-back-history', 'role:' . UserRole::ADMIN->value . ',' . UserRole::CONTADOR->value])->group(function () {
     Route::get('/cuentas', [CuentaController::class, 'index'])->name('public.cuentas.index');
     Route::get('/cuentas/{cuenta}', [CuentaController::class, 'show'])->name('public.cuentas.show');
     Route::get('/partidas', [PartidaController::class, 'index'])->name('public.partidas.index');
     Route::get('/partidas/{partida}', [PartidaController::class, 'show'])->name('public.partidas.show');
+    Route::get('/partidas/{partida}/documento', [PartidaController::class, 'documento'])->name('public.partidas.documento');
     Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])->name('public.estados-financieros.index');
     Route::get('/estados-financieros/exportar-excel', [EstadoFinancieroController::class, 'exportarExcel'])->name('public.estados-financieros.excel');
     Route::get('/estados-financieros/exportar-csv', [EstadoFinancieroController::class, 'exportarCsv'])->name('public.estados-financieros.csv');

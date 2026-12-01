@@ -50,12 +50,6 @@
                                 <span class="ml-2 text-[15px] font-normal text-tinta-suave tabular-nums">{{ $partida->fecha->format('d/m/Y') }}</span>
                             </h2>
                             <p class="mt-1 text-[15px] leading-relaxed text-azul">{{ $partida->concepto }}</p>
-                            <p class="mt-1 text-sm text-tinta-suave">
-                                {{ $partida->tipodocumento->value }} · {{ $partida->numerodocumento }}
-                                @if ($partida->usuario)
-                                    · Registrada por {{ $partida->usuario->name }}
-                                @endif
-                            </p>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
@@ -94,7 +88,6 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-linea">
-                                {{-- Primero los cargos y después los abonos, como en el libro diario. --}}
                                 @foreach ($partida->detalles->sortBy(fn ($d) => (float) $d->cargo > 0 ? 0 : 1) as $detalle)
                                     <tr>
                                         <td class="px-5 py-3 tabular-nums text-tinta-suave">{{ $detalle->cuenta?->codigo }}</td>
@@ -110,6 +103,20 @@
                             </tbody>
                             <tfoot class="border-t border-linea bg-neutro/60">
                                 <tr>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left font-medium text-tinta-suave">
+                                        {{ $partida->tipodocumento->value }}: {{ $partida->numerodocumento }}
+                                        @if ($partida->tiene_documento)
+                                            . <a href="{{ route('public.partidas.documento', $partida) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 font-medium text-azul underline decoration-aqua decoration-1 underline-offset-4 hover:decoration-2">
+                                                Ver documento
+                                            </a>
+                                        @endif
+                                    </th>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left font-medium text-tinta-suave">
+                                        @if ($partida->usuario)
+                                            Registrada por {{ $partida->usuario->name }}
+                                        @endif
+                                    </th>
                                     <th scope="row" colspan="2" class="px-5 py-3 text-right font-medium text-tinta-suave">
                                         @if ($partida->esta_cuadrada)
                                             Totales
@@ -129,8 +136,14 @@
                 </article>
             @empty
                 <div class="rounded-marca border border-dashed border-azul/30 px-5 py-12 text-center">
-                    <p class="text-tinta-suave">No hay partidas registradas todavía.</p>
-                    @if ($puedeEditar)
+                    <p class="text-tinta-suave">
+                        @if ($busquedaDocumento !== '')
+                            No hay partidas con el número de documento «{{ $busquedaDocumento }}».
+                        @else
+                            No hay partidas registradas todavía.
+                        @endif
+                    </p>
+                    @if ($puedeEditar && $busquedaDocumento === '')
                         <a href="{{ route('admin.partidas.create') }}" class="btn btn-secundario mt-4">
                             <x-icono nombre="mas" class="size-4" />
                             Nueva partida

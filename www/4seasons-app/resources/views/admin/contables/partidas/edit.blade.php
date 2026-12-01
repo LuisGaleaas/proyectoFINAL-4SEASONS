@@ -46,7 +46,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('admin.partidas.update', $partida) }}" class="mt-8">
+        <form method="POST" action="{{ route('admin.partidas.update', $partida) }}" enctype="multipart/form-data" class="mt-8">
             @csrf
             @method('PUT')
 
@@ -107,6 +107,8 @@
                         @error('numerodocumento') <p id="numerodocumento-error" class="error-campo">{{ $message }}</p> @enderror
                     </div>
                 </div>
+
+                @include('admin.contables.partidas._documento')
             </fieldset>
 
             <section aria-labelledby="titulo-movimientos" class="mt-10 border-t border-linea pt-10">

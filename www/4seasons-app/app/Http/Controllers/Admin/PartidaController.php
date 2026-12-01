@@ -7,13 +7,19 @@ use App\Http\Requests\Admin\PartidaRequest;
 use App\Models\Cuenta;
 use App\Models\Partida;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PartidaController extends Controller
 {
-    public function index(): View
+    private const CAMPOS_NO_PARTIDA = ['detalles', 'documento', 'eliminar_documento'];
+
+    public function index(Request $request): View
     {
+
         $partidas = Partida::with(['detalles.cuenta', 'usuario'])->orderBy('asiento')->orderBy('fecha')->get();
 
         return view('admin.contables.partidas.index', [
@@ -44,18 +50,22 @@ class PartidaController extends Controller
     {
         $partida = DB::transaction(function () use ($request) {
             $partida = Partida::create([
-                ...$request->safe()->except('detalles'),
+                ...$request->safe()->except(self::CAMPOS_NO_PARTIDA),
                 'usuario_id' => $request->user()->id,
             ]);
 
             $this->guardarDetalles($partida, $request->validated('detalles'));
+
+            if ($request->hasFile('documento')) {
+                $partida->evidenciaDocumentoSave($request->file('documento'));
+            }
 
             return $partida;
         });
 
         return redirect()->route('admin.partidas.index')->with('status', "Partida #{$partida->asiento} registrada correctamente.");
     }
-    
+
     public function show(Partida $partida): View
     {
         $partida->load(['detalles.cuenta', 'usuario']);
@@ -77,10 +87,18 @@ class PartidaController extends Controller
     public function update(PartidaRequest $request, Partida $partida): RedirectResponse
     {
         DB::transaction(function () use ($request, $partida) {
-            $partida->update($request->safe()->except('detalles'));
+            $partida->update($request->safe()->except(self::CAMPOS_NO_PARTIDA));
 
             $partida->detalles()->delete();
             $this->guardarDetalles($partida, $request->validated('detalles'));
+
+            if ($request->hasFile('documento')) {
+                $partida->evidenciaDocumentoSave($request->file('documento'));
+            } elseif ($request->boolean('eliminar_documento')) {
+                $partida->evidenciaDocumentoEliminar();
+            } elseif ($partida->wasChanged('numerodocumento')) {
+                $partida->evidenciaDocumentoReubicar();
+            }
         });
 
         return redirect()->route('admin.partidas.show', $partida)->with('status', "Partida #{$partida->asiento} actualizada correctamente.");
@@ -93,7 +111,29 @@ class PartidaController extends Controller
             $partida->delete();
         });
 
+        // El archivo se borra solo cuando la partida ya se eliminó de la base de datos.
+        $partida->evidenciaDocumentoEliminar(limpiarColumnas: false);
+
         return redirect()->route('admin.partidas.index')->with('status', "Partida #{$partida->asiento} eliminada.");
+    }
+
+    //Metodo para mostrar o descargar la copia de documento de respaldo
+    public function documento(Request $request, Partida $partida): StreamedResponse
+    {
+        $disco = Storage::disk(Partida::DISCO_DOCUMENTOS);
+
+        abort_unless($partida->tiene_documento && $disco->exists($partida->documento_archivo), 404);
+
+        return $disco->response(
+            $partida->documento_archivo,
+            $partida->documento_nombre_original ?: basename($partida->documento_archivo),
+            [
+                'Content-Type' => $partida->documento_mime ?: 'application/octet-stream',
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'private, no-cache',
+            ],
+            $request->boolean('descargar') ? 'attachment' : 'inline'
+        );
     }
 
     private function guardarDetalles(Partida $partida, array $detalles): void

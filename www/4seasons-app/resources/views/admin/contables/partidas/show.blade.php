@@ -9,6 +9,7 @@
 
         $puedeEditar = auth()->check() && in_array(auth()->user()->role->value, ['admin', 'contador']);
         $rutaVolverPartidas = $puedeEditar ? route('admin.partidas.index') : route('public.partidas.index');
+        $urlDocumento = $partida->tiene_documento ? route('public.partidas.documento', $partida) : null;
     @endphp
 
     <div class="mx-auto max-w-5xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
@@ -112,6 +113,70 @@
                     </div>
                 </div>
             </dl>
+        </section>
+
+        <section aria-labelledby="titulo-documento" class="mt-10 border-t border-linea pt-10">
+            <div class="flex flex-wrap items-end justify-between gap-4">
+                <div class="min-w-0 max-w-2xl">
+                    <h2 id="titulo-documento" class="text-xl font-semibold text-azul">Documento de respaldo</h2>
+                    <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
+                        @if ($partida->tiene_documento)
+                            {{ $partida->tipodocumento->value }} N.º {{ $partida->numerodocumento }}
+                            . <span class="break-all">{{ $partida->documento_nombre_original }} </span>
+                        @else
+                            No hay una copia guardada de {{ $partida->tipodocumento->value }} N.º {{ $partida->numerodocumento }}.
+                        @endif
+                    </p>
+                </div>
+
+                @if ($partida->tiene_documento)
+                    <div class="flex flex-wrap gap-2">
+                        <a href="{{ $urlDocumento }}" target="_blank" rel="noopener" class="btn btn-secundario btn-chico">
+                            <x-icono nombre="externo" class="size-4" />
+                            Abrir en otra pestaña
+                        </a>
+                        <a href="{{ route('public.partidas.documento', ['partida' => $partida, 'descargar' => 1]) }}" class="btn btn-secundario btn-chico">
+                            <x-icono nombre="flecha-abajo" class="size-4" />
+                            Descargar
+                        </a>
+                    </div>
+                @endif
+            </div>
+
+            @if ($partida->tiene_documento)
+                <div class="mt-6 overflow-hidden rounded-marca-lg border border-linea bg-blanco">
+                    @if ($partida->documento_es_pdf)
+                        <iframe src="{{ $urlDocumento }}#view=FitH"
+                                title="Documento de respaldo de la partida #{{ $partida->asiento }}"
+                                loading="lazy"
+                                class="block h-[75vh] min-h-[28rem] w-full"></iframe>
+                    @elseif ($partida->documento_es_imagen)
+                        <div class="flex justify-center bg-neutro/50 p-4 sm:p-6">
+                            <img src="{{ $urlDocumento }}"
+                                 alt="{{ $partida->tipodocumento->value }} N.º {{ $partida->numerodocumento }} de la partida #{{ $partida->asiento }}"
+                                 loading="lazy"
+                                 class="max-h-[75vh] w-auto max-w-full rounded-marca-sm object-contain" />
+                        </div>
+                    @else
+                        <div class="flex items-center gap-4 px-5 py-6">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-marca-sm bg-neutro text-aqua-600">
+                                <x-icono nombre="archivo" class="size-5" />
+                            </span>
+                            <p class="text-[15px] text-tinta-suave">Este tipo de archivo no se puede previsualizar, usa Descargar para verlo.</p>
+                        </div>
+                    @endif
+                </div>
+            @else
+                <div class="mt-6 rounded-marca border border-dashed border-azul/30 px-5 py-12 text-center">
+                    <p class="text-tinta-suave">No se adjuntó ningún documento a esta partida.</p>
+                    @if ($puedeEditar)
+                        <a href="{{ route('admin.partidas.edit', $partida) }}" class="btn btn-secundario mt-4">
+                            <x-icono nombre="subir" class="size-4" />
+                            Adjuntar documento
+                        </a>
+                    @endif
+                </div>
+            @endif
         </section>
 
 
