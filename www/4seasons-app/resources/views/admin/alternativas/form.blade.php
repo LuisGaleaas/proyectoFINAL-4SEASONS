@@ -566,5 +566,5 @@
     @endforeach
 </template>
 
-<script src="{{ asset('js/admin/alternativas-form.js') }}" defer></script>
+@vite('resources/js/admin/alternativas-form.js')
 @endsection

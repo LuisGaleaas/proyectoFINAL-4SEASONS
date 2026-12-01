@@ -193,6 +193,6 @@
     </div>
 
     @if ($cuentas->isNotEmpty())
-        <script src="{{ asset('js/admin/contables/cuentas.js') }}" defer></script>
+        @vite('resources/js/admin/contables/cuentas.js')
     @endif
 @endsection

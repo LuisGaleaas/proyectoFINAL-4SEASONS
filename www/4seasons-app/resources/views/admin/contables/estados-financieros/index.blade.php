@@ -10,7 +10,7 @@
         $flu = $estados['flujos'];
     @endphp
 
-    <link rel="stylesheet" href="{{ asset('css/admin/estados-financieros.css') }}">
+    @vite('resources/css/admin/estados-financieros.css')
 
     <div class="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 lg:px-8">
         {{-- Encabezado institucional exclusivo para impresión / PDF --}}
@@ -552,5 +552,5 @@
         </div>
     </div>
 
-    <script src="{{ asset('js/admin/estados-financieros.js') }}" defer></script>
+    @vite('resources/js/admin/estados-financieros.js')
 @endsection

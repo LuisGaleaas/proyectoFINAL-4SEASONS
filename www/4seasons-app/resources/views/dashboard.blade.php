@@ -1046,5 +1046,5 @@
         </div>
     </div>
 
-    <script src="{{ asset('js/dashboard.js') }}" defer></script>
+    @vite('resources/js/dashboard.js')
 @endsection

@@ -521,5 +521,5 @@
         </section>
     </div>
 
-    <script src="{{ asset('js/reemplazo.js') }}" defer></script>
+    @vite('resources/js/reemplazo.js')
 @endsection
