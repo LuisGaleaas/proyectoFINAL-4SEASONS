@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -19,11 +20,37 @@ class PartidaController extends Controller
 
     public function index(Request $request): View
     {
+        $validador = Validator::make($request->query(), [
+            'asiento' => ['nullable', 'integer', 'min:1'],
+            'fecha_inicio' => ['nullable', 'date_format:Y-m-d'],
+            'fecha_fin' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:fecha_inicio'],
+        ], [
+            'asiento.integer' => 'El número de asiento debe ser un número entero.',
+            'asiento.min' => 'El número de asiento debe ser mayor o igual a 1.',
+            'asiento.max' => 'El número de asiento es demasiado grande.',
+            'fecha_inicio.date_format' => 'La fecha de inicio no es válida.',
+            'fecha_fin.date_format' => 'La fecha de fin no es válida.',
+            'fecha_fin.after_or_equal' => 'La fecha de fin debe ser igual o posterior a la fecha de inicio.',
+        ]);
 
-        $partidas = Partida::with(['detalles.cuenta', 'usuario'])->orderBy('asiento')->orderBy('fecha')->get();
+        $asiento = is_string($request->query('asiento')) ? trim($request->query('asiento')) : '';
+        $fechaInicio = is_string($request->query('fecha_inicio')) ? trim($request->query('fecha_inicio')) : '';
+        $fechaFin = is_string($request->query('fecha_fin')) ? trim($request->query('fecha_fin')) : '';
+        $filtroValido = ! $validador->fails();
+
+        $partidas = Partida::with(['detalles.cuenta', 'usuario'])
+            ->when($filtroValido && $asiento !== '', fn ($q) => $q->where('asiento', (int) $asiento))
+            ->when($filtroValido && $fechaInicio !== '', fn ($q) => $q->whereDate('fecha', '>=', $fechaInicio))
+            ->when($filtroValido && $fechaFin !== '', fn ($q) => $q->whereDate('fecha', '<=', $fechaFin))->orderBy('asiento')->orderBy('fecha')->get();
 
         return view('admin.contables.partidas.index', [
             'partidas' => $partidas,
+            'asiento' => $asiento,
+            'fechaInicio' => $fechaInicio,
+            'fechaFin' => $fechaFin,
+            'hayFiltroAsiento' => $filtroValido && $asiento !== '',
+            'hayFiltroFechas' => $filtroValido && ($fechaInicio !== '' || $fechaFin !== ''),
+            'erroresFiltro' => $validador->errors(),
             'totalCargos' => $partidas->sum('total_cargo'),
             'totalAbonos' => $partidas->sum('total_abono'),
         ]);
@@ -104,6 +131,7 @@ class PartidaController extends Controller
         return redirect()->route('admin.partidas.show', $partida)->with('status', "Partida #{$partida->asiento} actualizada correctamente.");
     }
 
+    //Metodo para eliminar una partida del registro
     public function destroy(Partida $partida): RedirectResponse
     {
         DB::transaction(function () use ($partida) {
@@ -111,7 +139,6 @@ class PartidaController extends Controller
             $partida->delete();
         });
 
-        // El archivo se borra solo cuando la partida ya se eliminó de la base de datos.
         $partida->evidenciaDocumentoEliminar(limpiarColumnas: false);
 
         return redirect()->route('admin.partidas.index')->with('status', "Partida #{$partida->asiento} eliminada.");
