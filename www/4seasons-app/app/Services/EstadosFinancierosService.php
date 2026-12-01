@@ -95,16 +95,14 @@ class EstadosFinancierosService
             ];
         });
 
-        // =========================================================================
-        // 1. ESTADO DE RESULTADOS INTEGRAL (Movimientos del período [fechaIni, fechaFin])
-        // =========================================================================
-        $ingresos = $saldosCuentas->where('tipocuenta', TipoCuenta::Ingresos->value)->values();
+        //ESTADO DE RESULTADOS INTEGRAL (Movimientos del período [fechaIni, fechaFin])
+        $ventas = $saldosCuentas->where('tipocuenta', TipoCuenta::Ventas->value)->values();
         $costos = $saldosCuentas->where('tipocuenta', TipoCuenta::Costos->value)->values();
         $gastos = $saldosCuentas->where('tipocuenta', TipoCuenta::Gastos->value)->values();
 
-        $totalIngresos = round($ingresos->sum('movimiento_periodo'), 2);
+        $totalVentas = round($ventas->sum('movimiento_periodo'), 2);
         $totalCostos = round($costos->sum('movimiento_periodo'), 2);
-        $utilidadBruta = round($totalIngresos - $totalCostos, 2);
+        $utilidadBruta = round($totalVentas - $totalCostos, 2);
         $totalGastos = round($gastos->sum('movimiento_periodo'), 2);
         $utilidadAntesImpuestos = round($utilidadBruta - $totalGastos, 2);
 
@@ -115,10 +113,10 @@ class EstadosFinancierosService
         $resultadoPeriodo = round($utilidadAntesImpuestos - $impuestoRenta, 2);
 
         // Resultado acumulado de períodos anteriores a fechaIni (para cuadrar Balance si fechaIni > inicio histórico)
-        $ingresosAnt = $saldosCuentas->where('tipocuenta', TipoCuenta::Ingresos->value)->sum('saldo_apertura');
+        $ventasAnt = $saldosCuentas->where('tipocuenta', TipoCuenta::Ventas->value)->sum('saldo_apertura');
         $costosAnt = $saldosCuentas->where('tipocuenta', TipoCuenta::Costos->value)->sum('saldo_apertura');
         $gastosAnt = $saldosCuentas->where('tipocuenta', TipoCuenta::Gastos->value)->sum('saldo_apertura');
-        $utilidadAnt = round($ingresosAnt - $costosAnt - $gastosAnt, 2);
+        $utilidadAnt = round($ventasAnt - $costosAnt - $gastosAnt, 2);
         $isrAnt = $utilidadAnt > 0 ? round($utilidadAnt * ($tasaIsr / 100.0), 2) : 0.00;
         $resultadosAcumuladosAnteriores = round($utilidadAnt - $isrAnt, 2);
 
@@ -228,8 +226,8 @@ class EstadosFinancierosService
             'total_partidas' => Partida::whereBetween('fecha', [$fechaIni, $fechaFin])->count(),
 
             'resultados' => [
-                'ingresos' => $ingresos,
-                'total_ingresos' => $totalIngresos,
+                'ventas' => $ventas,
+                'total_ventas' => $totalVentas,
                 'costos' => $costos,
                 'total_costos' => $totalCostos,
                 'utilidad_bruta' => $utilidadBruta,

@@ -175,9 +175,9 @@
                     <table class="w-full border-collapse text-sm tabular-nums">
                         <tbody class="divide-y divide-linea">
                             <tr class="bg-neutro/60 font-semibold text-azul">
-                                <td colspan="3" class="px-3 py-2">INGRESOS DE ACTIVIDADES ORDINARIAS</td>
+                                <td colspan="3" class="px-3 py-2">VENTAS DE ACTIVIDADES ORDINARIAS</td>
                             </tr>
-                            @foreach ($res['ingresos'] as $cuenta)
+                            @foreach ($res['ventas'] as $cuenta)
                                 <tr>
                                     <td class="w-24 px-3 py-2 text-xs text-tinta-suave">{{ $cuenta['codigo'] }}</td>
                                     <td class="px-3 py-2">{{ $cuenta['cuenta'] }}</td>
@@ -185,8 +185,8 @@
                                 </tr>
                             @endforeach
                             <tr class="font-semibold text-azul">
-                                <td colspan="2" class="px-3 py-2">Total Ingresos Ordinarios</td>
-                                <td class="px-3 py-2 text-right">${{ number_format($res['total_ingresos'], 2) }}</td>
+                                <td colspan="2" class="px-3 py-2">Total Ventas Ordinarios</td>
+                                <td class="px-3 py-2 text-right">${{ number_format($res['total_ventas'], 2) }}</td>
                             </tr>
 
                             <tr class="bg-neutro/60 font-semibold text-azul">

@@ -12,7 +12,7 @@ enum TipoCuenta: string
     case PasivoCorriente = 'Pasivo Corriente';
     case PasivoNoCorriente = 'Pasivo No Corriente';
     case Patrimonio = 'Patrimonio';
-    case Ingresos = 'Ingresos';
+    case Ventas = 'Ventas';
     case Costos = 'Costos';
     case Gastos = 'Gastos';
 

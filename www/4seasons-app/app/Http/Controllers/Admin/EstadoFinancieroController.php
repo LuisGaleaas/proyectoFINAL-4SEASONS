@@ -239,12 +239,12 @@ class EstadoFinancieroController extends Controller
             $hojaResultados = [
                 ['Código', 'Cuenta / Concepto', 'Monto del Período (USD)'],
                 ['', "DEL {$estados['fecha_inicio']} AL {$estados['fecha_corte']}", ''],
-                ['', 'INGRESOS DE ACTIVIDADES ORDINARIAS', ''],
+                ['', 'VENTAS DE ACTIVIDADES ORDINARIAS', ''],
             ];
-            foreach ($res['ingresos'] as $c) {
+            foreach ($res['ventas'] as $c) {
                 $hojaResultados[] = [$c['codigo'], $c['cuenta'], (float) $c['movimiento_periodo']];
             }
-            $hojaResultados[] = ['', 'Total Ingresos Ordinarios', (float) $res['total_ingresos']];
+            $hojaResultados[] = ['', 'Total Ventas Ordinarios', (float) $res['total_ventas']];
             $hojaResultados[] = ['', '(-) COSTO DE VENTAS', ''];
             foreach ($res['costos'] as $c) {
                 $hojaResultados[] = [$c['codigo'], $c['cuenta'], -(float) $c['movimiento_periodo']];
