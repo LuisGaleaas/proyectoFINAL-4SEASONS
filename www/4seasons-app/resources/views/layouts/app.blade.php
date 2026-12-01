@@ -26,6 +26,13 @@
             $rol = auth()->check() ? auth()->user()->role->value : null;
             $verEvaluacion = is_null($rol) || in_array($rol, ['admin', 'economista']);
             $verContabilidad = in_array($rol, ['admin', 'contador']);
+
+            $enContabilidad = request()->routeIs(
+                'public.partidas.*', 'admin.partidas.*',
+                'public.cuentas.*', 'admin.cuentas.*',
+                'public.estados-financieros.*', 'admin.estados-financieros.*',
+                'admin.importacion.*'
+            );
         @endphp
 
         <header class="print:hidden">
@@ -64,8 +71,8 @@
 
                     @if ($verContabilidad)
                         <li>
-                            <details data-menu class="group relative" @if ($rol === 'contador') open @endif>
-                                <summary class="-my-1 flex cursor-pointer list-none items-center gap-1.5 rounded-sm py-1 text-tinta-suave transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul group-open:text-azul [&::-webkit-details-marker]:hidden">
+                            <details data-menu class="group relative">
+                                <summary class="-my-1 flex cursor-pointer list-none items-center gap-1.5 rounded-sm py-1 transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:text-azul group-open:text-azul [&::-webkit-details-marker]:hidden {{ $enContabilidad ? 'font-medium text-azul underline decoration-aqua decoration-2 underline-offset-4' : 'text-tinta-suave' }}">
                                     Contabilidad
                                     <svg class="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
                                         aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24"

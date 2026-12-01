@@ -5,6 +5,18 @@
 @section('content')
     @php
         $puedeEditar = auth()->check() && in_array(auth()->user()->role->value, ['admin', 'contador']);
+
+        $fmt = fn (string $f) => \Illuminate\Support\Carbon::parse($f)->format('d/m/Y');
+        $textoRango = match (true) {
+            ! $hayFiltroFechas => '',
+            $fechaInicio !== '' && $fechaFin !== '' => 'del ' . $fmt($fechaInicio) . ' al ' . $fmt($fechaFin),
+            $fechaInicio !== '' => 'desde el ' . $fmt($fechaInicio),
+            default => 'hasta el ' . $fmt($fechaFin),
+        };
+        $rangoValido = $erroresFiltro->isEmpty();
+
+        $hayFiltro = $hayFiltroAsiento || $hayFiltroFechas;
+        $textoFiltro = trim(($hayFiltroAsiento ? 'con el asiento #' . (int) $asiento : '') . ' ' . $textoRango);
     @endphp
 
     <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
@@ -34,6 +46,71 @@
             </div>
         @endif
 
+        <form method="GET" action="{{ url()->current() }}" aria-labelledby="titulo-filtro-fechas"
+              class="mt-8 rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6">
+            <h2 id="titulo-filtro-fechas" class="text-base font-semibold text-azul">Filtrar partidas</h2>
+            <p class="mt-1 text-sm text-tinta-suave">Busca por número de asiento, por rango de fechas o combina ambos. Puedes indicar solo una de las dos fechas para un rango abierto.</p>
+
+            <div class="mt-4 flex flex-wrap items-end gap-3">
+                <div class="w-full sm:w-40">
+                    <label for="filtro_asiento" class="etiqueta">Número de asiento</label>
+                    <input type="number" id="filtro_asiento" name="asiento" min="1" step="1" inputmode="numeric"
+                           value="{{ $asiento }}"
+                           placeholder="Ej. 12"
+                           @if ($erroresFiltro->has('asiento')) aria-invalid="true" aria-describedby="filtro-fechas-error" @endif
+                           class="campo tabular-nums" />
+                </div>
+
+                <div class="w-full sm:w-48">
+                    <label for="fecha_inicio" class="etiqueta">Desde</label>
+                    <input type="date" id="fecha_inicio" name="fecha_inicio"
+                           value="{{ $fechaInicio }}"
+                           @if ($rangoValido && $fechaFin !== '') max="{{ $fechaFin }}" @endif
+                           @if ($erroresFiltro->has('fecha_inicio')) aria-invalid="true" aria-describedby="filtro-fechas-error" @endif
+                           class="campo tabular-nums" />
+                </div>
+
+                <div class="w-full sm:w-48">
+                    <label for="fecha_fin" class="etiqueta">Hasta</label>
+                    <input type="date" id="fecha_fin" name="fecha_fin"
+                           value="{{ $fechaFin }}"
+                           @if ($rangoValido && $fechaInicio !== '') min="{{ $fechaInicio }}" @endif
+                           @if ($erroresFiltro->has('fecha_fin')) aria-invalid="true" aria-describedby="filtro-fechas-error" @endif
+                           class="campo tabular-nums" />
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primario">
+                        Aplicar filtro
+                    </button>
+
+                    @if ($hayFiltro || ! $rangoValido)
+                        <a href="{{ url()->current() }}" class="btn btn-fantasma">
+                            <x-icono nombre="cerrar" class="size-4" />
+                            Quitar filtro
+                        </a>
+                    @endif
+                </div>
+            </div>
+
+            @unless ($rangoValido)
+                <div id="filtro-fechas-error" role="alert" class="aviso mt-4 bg-peligro-100 text-peligro">
+                    <x-icono nombre="alerta" class="mt-0.5 size-5" />
+                    <ul class="space-y-1">
+                        @foreach ($erroresFiltro->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endunless
+        </form>
+
+        @if ($hayFiltro)
+            <p role="status" class="mt-4 text-[15px] text-tinta-suave">
+                {{ $partidas->count() }} {{ $partidas->count() === 1 ? 'partida' : 'partidas' }} {{ $textoFiltro }}
+            </p>
+        @endif
+
         <div class="mt-8 space-y-6">
             @forelse ($partidas as $partida)
                 @php
@@ -50,12 +127,6 @@
                                 <span class="ml-2 text-[15px] font-normal text-tinta-suave tabular-nums">{{ $partida->fecha->format('d/m/Y') }}</span>
                             </h2>
                             <p class="mt-1 text-[15px] leading-relaxed text-azul">{{ $partida->concepto }}</p>
-                            <p class="mt-1 text-sm text-tinta-suave">
-                                {{ $partida->tipodocumento->value }} · {{ $partida->numerodocumento }}
-                                @if ($partida->usuario)
-                                    · Registrada por {{ $partida->usuario->name }}
-                                @endif
-                            </p>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
@@ -94,7 +165,6 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-linea">
-                                {{-- Primero los cargos y después los abonos, como en el libro diario. --}}
                                 @foreach ($partida->detalles->sortBy(fn ($d) => (float) $d->cargo > 0 ? 0 : 1) as $detalle)
                                     <tr>
                                         <td class="px-5 py-3 tabular-nums text-tinta-suave">{{ $detalle->cuenta?->codigo }}</td>
@@ -110,6 +180,20 @@
                             </tbody>
                             <tfoot class="border-t border-linea bg-neutro/60">
                                 <tr>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left font-medium text-tinta-suave">
+                                        {{ $partida->tipodocumento->value }}: {{ $partida->numerodocumento }}
+                                        @if ($partida->tiene_documento)
+                                            . <a href="{{ route('public.partidas.documento', $partida) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 font-medium text-azul underline decoration-aqua decoration-1 underline-offset-4 hover:decoration-2">
+                                                Ver documento
+                                            </a>
+                                        @endif
+                                    </th>
+                                    <th scope="row" colspan="2" class="px-5 py-3 text-left font-medium text-tinta-suave">
+                                        @if ($partida->usuario)
+                                            Registrada por {{ $partida->usuario->name }}
+                                        @endif
+                                    </th>
                                     <th scope="row" colspan="2" class="px-5 py-3 text-right font-medium text-tinta-suave">
                                         @if ($partida->esta_cuadrada)
                                             Totales
@@ -129,8 +213,19 @@
                 </article>
             @empty
                 <div class="rounded-marca border border-dashed border-azul/30 px-5 py-12 text-center">
-                    <p class="text-tinta-suave">No hay partidas registradas todavía.</p>
-                    @if ($puedeEditar)
+                    <p class="text-tinta-suave">
+                        @if ($hayFiltro)
+                            No hay partidas registradas {{ $textoFiltro }}.
+                        @else
+                            No hay partidas registradas todavía.
+                        @endif
+                    </p>
+                    @if ($hayFiltro)
+                        <a href="{{ url()->current() }}" class="btn btn-secundario mt-4">
+                            <x-icono nombre="cerrar" class="size-4" />
+                            Quitar filtro
+                        </a>
+                    @elseif ($puedeEditar)
                         <a href="{{ route('admin.partidas.create') }}" class="btn btn-secundario mt-4">
                             <x-icono nombre="mas" class="size-4" />
                             Nueva partida

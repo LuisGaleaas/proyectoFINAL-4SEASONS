@@ -32,7 +32,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('admin.partidas.store') }}" class="mt-8">
+        <form method="POST" action="{{ route('admin.partidas.store') }}" enctype="multipart/form-data" class="mt-8">
             @csrf
 
             <fieldset class="grid gap-x-5 gap-y-6 rounded-marca-lg border border-linea bg-blanco p-6 sm:grid-cols-2 sm:p-8">
@@ -92,6 +92,8 @@
                         @error('numerodocumento') <p id="numerodocumento-error" class="error-campo">{{ $message }}</p> @enderror
                     </div>
                 </div>
+
+                @include('admin.contables.partidas._documento')
             </fieldset>
 
             <section aria-labelledby="titulo-movimientos" class="mt-10 border-t border-linea pt-10">

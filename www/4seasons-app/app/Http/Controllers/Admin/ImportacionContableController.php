@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\ImportacionContableService;
+use App\Services\ImportacionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,9 +30,11 @@ class ImportacionContableController extends Controller
         ]);
 
         try {
-            $total = $this->importador->importarCuentas($request->file('archivo_cuentas'));
+            $resultado = $this->importador->importarCuentas($request->file('archivo_cuentas'));
 
-            return back()->with('status', "Se importaron/actualizaron {$total} cuentas en el catálogo contable.");
+            return back()->with('status', "Se crearon {$resultado['creadas']} y se actualizaron {$resultado['actualizadas']} cuentas en el catálogo contable.");
+        } catch (ImportacionException $e) {
+            return back()->withErrors(['archivo_cuentas' => $e->errores()]);
         } catch (Throwable $e) {
             return back()->withErrors(['archivo_cuentas' => $e->getMessage()]);
         }
