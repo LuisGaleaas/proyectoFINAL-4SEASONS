@@ -27,6 +27,8 @@ Route::middleware(['auth', 'prevent-back-history', 'role:' . UserRole::ADMIN->va
     Route::get('/cuentas', [CuentaController::class, 'index'])->name('public.cuentas.index');
     Route::get('/cuentas/{cuenta}', [CuentaController::class, 'show'])->name('public.cuentas.show');
     Route::get('/partidas', [PartidaController::class, 'index'])->name('public.partidas.index');
+    // El libro diario va antes de /partidas/{partida} o el comodín se lo come.
+    Route::get('/partidas/libro-diario', [PartidaController::class, 'libroDiario'])->name('public.partidas.libro-diario');
     Route::get('/partidas/{partida}', [PartidaController::class, 'show'])->name('public.partidas.show');
     Route::get('/partidas/{partida}/documento', [PartidaController::class, 'documento'])->name('public.partidas.documento');
     Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])->name('public.estados-financieros.index');
@@ -82,6 +84,7 @@ Route::middleware(['auth', 'prevent-back-history'])->prefix('admin')->name('admi
         Route::get('/partidas', [PartidaController::class, 'index'])->name('partidas.index');
         Route::get('/partidas/create', [PartidaController::class, 'create'])->name('partidas.create');
         Route::post('/partidas', [PartidaController::class, 'store'])->name('partidas.store');
+        Route::get('/partidas/libro-diario', [PartidaController::class, 'libroDiario'])->name('partidas.libro-diario');
         Route::get('/partidas/{partida}', [PartidaController::class, 'show'])->name('partidas.show');
         Route::get('/partidas/{partida}/edit', [PartidaController::class, 'edit'])->name('partidas.edit');
         Route::put('/partidas/{partida}', [PartidaController::class, 'update'])->name('partidas.update');

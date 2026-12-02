@@ -1,16 +1,29 @@
 @php($fila = $fila ?? [])
+@php($cuentaId = (string) ($fila['cuenta_id'] ?? ''))
+@php($cuentaElegida = $cuentaId !== '' ? $cuentas->firstWhere('id', (int) $cuentaId) : null)
 <tr>
     <td class="px-3 py-2.5 pl-5">
-        <select name="detalles[{{ $idx }}][cuenta_id]" aria-label="Cuenta"
-                @error("detalles.$idx.cuenta_id") aria-invalid="true" @enderror
-                class="campo campo-compacto">
-            <option value="">Seleccionar cuenta</option>
-            @foreach ($cuentas as $c)
-                <option value="{{ $c->id }}" @selected((string) ($fila['cuenta_id'] ?? '') === (string) $c->id)>
-                    {{ $c->codigo }} · {{ $c->cuenta }}
-                </option>
-            @endforeach
-        </select>
+        {{-- Buscador de cuentas mediante input de texto para filtrado --}}
+        <div class="relative" data-buscador-cuenta>
+            <input type="hidden" name="detalles[{{ $idx }}][cuenta_id]" value="{{ $cuentaId }}" data-bc-valor />
+
+            <input type="text" role="combobox" aria-label="Cuenta" aria-expanded="false" aria-autocomplete="list"
+                   aria-controls="bc-{{ $idx }}-lista" autocomplete="off" spellcheck="false"
+                   placeholder="Buscar cuenta por código o nombre"
+                   value="{{ $cuentaElegida ? $cuentaElegida->codigo . ' · ' . $cuentaElegida->cuenta : '' }}"
+                   @error("detalles.$idx.cuenta_id") aria-invalid="true" @enderror
+                   data-bc-input class="campo campo-compacto" />
+
+            <ul role="listbox" id="bc-{{ $idx }}-lista" hidden data-bc-lista
+                class="fixed z-40 max-h-64 overflow-y-auto rounded-marca-sm border border-linea bg-blanco p-1.5 shadow-lg shadow-azul/10">
+                @foreach ($cuentas as $c)
+                    <li role="option" id="bc-{{ $idx }}-op-{{ $c->id }}" data-bc-opcion data-valor="{{ $c->id }}"
+                        aria-selected="false"
+                        class="cursor-pointer rounded-lg px-2.5 py-2 text-[15px] leading-snug text-azul aria-selected:bg-aqua-100">{{ $c->codigo }} · {{ $c->cuenta }}</li>
+                @endforeach
+                <li data-bc-vacio hidden class="px-2.5 py-3 text-[15px] text-tinta-suave">No se encontraron cuentas</li>
+            </ul>
+        </div>
     </td>
     <td class="px-3 py-2.5">
         <div class="campo-unidad">

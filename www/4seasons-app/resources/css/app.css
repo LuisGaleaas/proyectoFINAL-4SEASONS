@@ -190,3 +190,15 @@
     size: letter landscape;
     margin: 1.1cm;
 }
+
+@page libro-diario {
+    size: letter portrait;
+    margin: 1.2cm;
+}
+
+/* El libro diario se imprime sobre fondo blanco*/
+@media print {
+    body:has(#libro-diario) {
+        background-color: var(--color-blanco);
+    }
+}
