@@ -18,7 +18,10 @@ class PartidaController extends Controller
 {
     private const CAMPOS_NO_PARTIDA = ['detalles', 'documento', 'eliminar_documento'];
 
-    public function index(Request $request): View
+    /** Cantidad de partidas que se muestran por página en el registro. */
+    private const PARTIDAS_POR_PAGINA = 15;
+
+    public function index(Request $request): View|RedirectResponse
     {
         $validador = Validator::make($request->query(), [
             'asiento' => ['nullable', 'integer', 'min:1'],
@@ -41,7 +44,15 @@ class PartidaController extends Controller
         $partidas = Partida::with(['detalles.cuenta', 'usuario'])
             ->when($filtroValido && $asiento !== '', fn ($q) => $q->where('asiento', (int) $asiento))
             ->when($filtroValido && $fechaInicio !== '', fn ($q) => $q->whereDate('fecha', '>=', $fechaInicio))
-            ->when($filtroValido && $fechaFin !== '', fn ($q) => $q->whereDate('fecha', '<=', $fechaFin))->orderBy('asiento')->orderBy('fecha')->get();
+            ->when($filtroValido && $fechaFin !== '', fn ($q) => $q->whereDate('fecha', '<=', $fechaFin))
+            ->orderByDesc('asiento')->orderByDesc('fecha')
+            ->paginate(self::PARTIDAS_POR_PAGINA)
+            ->withQueryString();
+
+        // Página fuera de rango (por ejemplo, tras eliminar partidas): se redirige a la última
+        if ($partidas->isEmpty() && $partidas->total() > 0) {
+            return redirect()->to($partidas->url($partidas->lastPage()));
+        }
 
         return view('admin.contables.partidas.index', [
             'partidas' => $partidas,
@@ -51,8 +62,6 @@ class PartidaController extends Controller
             'hayFiltroAsiento' => $filtroValido && $asiento !== '',
             'hayFiltroFechas' => $filtroValido && ($fechaInicio !== '' || $fechaFin !== ''),
             'erroresFiltro' => $validador->errors(),
-            'totalCargos' => $partidas->sum('total_cargo'),
-            'totalAbonos' => $partidas->sum('total_abono'),
         ]);
     }
 

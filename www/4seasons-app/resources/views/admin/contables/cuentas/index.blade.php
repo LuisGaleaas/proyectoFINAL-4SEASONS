@@ -4,16 +4,7 @@
 
 @section('content')
     @php
-        $normalizar = fn (string $texto) => \Illuminate\Support\Str::lower(trim(\Illuminate\Support\Str::ascii($texto)));
-
-        $buscarNormalizado = $normalizar($buscar);
         $hayFiltros = $buscar !== '' || $tipo !== null;
-
-        $coincide = fn ($cuenta) =>
-            ($buscarNormalizado === '' || str_contains($normalizar($cuenta->cuenta), $buscarNormalizado))
-            && (! $tipo || $cuenta->tipocuenta === $tipo);
-
-        $visibles = $cuentas->filter($coincide)->count();
 
         $puedeEditar = auth()->check() && in_array(auth()->user()->role->value, ['admin', 'contador']);
         $rutaIndice = $puedeEditar ? route('admin.cuentas.index') : route('public.cuentas.index');
@@ -24,10 +15,10 @@
         <div class="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-linea pb-8">
             <div class="min-w-0 max-w-2xl">
                 <h1 class="text-3xl leading-tight font-semibold tracking-[-0.02em] text-azul sm:text-4xl">
-                    Cuentas T
+                    Catalogo de Cuentas
                 </h1>
                 <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
-                    Catálogo de cuentas contables de 4Seasons ({{ $cuentas->count() }} {{ $cuentas->count() === 1 ? 'cuenta' : 'cuentas' }}).
+                    Catálogo de cuentas contables de 4Seasons ({{ $totalCatalogo }} {{ $totalCatalogo === 1 ? 'cuenta' : 'cuentas' }}).
                 </p>
             </div>
 
@@ -174,7 +165,7 @@
             </div>
         @endif
 
-        @if ($cuentas->isNotEmpty())
+        @if ($totalCatalogo > 0)
             {{-- Filtros: nombre y tipo de cuenta --}}
             <form method="GET" action="{{ $rutaIndice }}" role="search" id="filtros-cuentas"
                   class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -203,21 +194,25 @@
                         Buscar
                     </button>
 
-                    <a href="{{ $rutaIndice }}" id="btn-limpiar" class="btn btn-secundario"
-                       @unless ($hayFiltros) hidden @endunless>
-                        <x-icono nombre="cerrar" class="size-4" />
-                        Limpiar
-                    </a>
+                    @if ($hayFiltros)
+                        <a href="{{ $rutaIndice }}" id="btn-limpiar" class="btn btn-secundario">
+                            <x-icono nombre="cerrar" class="size-4" />
+                            Limpiar
+                        </a>
+                    @endif
                 </div>
             </form>
 
-            <p id="resumen-filtro" role="status" aria-live="polite" class="mt-4 text-sm text-tinta-suave"
-               @unless ($hayFiltros) hidden @endunless>
-                {{ $visibles }} {{ $visibles === 1 ? 'resultado' : 'resultados' }}
-            </p>
+            @if ($hayFiltros)
+                <p id="resumen-filtro" role="status" class="mt-4 text-sm text-tinta-suave">
+                    {{ $cuentas->total() }} {{ $cuentas->total() === 1 ? 'resultado' : 'resultados' }}
+                    @if ($buscar !== '') para «{{ $buscar }}» @endif
+                    @if ($tipo) en {{ $tipo->value }} @endif
+                </p>
+            @endif
         @endif
 
-        <div class="{{ $cuentas->isNotEmpty() ? 'mt-6' : 'mt-8' }} overflow-x-auto rounded-marca border border-linea bg-blanco">
+        <div class="{{ $totalCatalogo > 0 ? 'mt-6' : 'mt-8' }} overflow-x-auto rounded-marca border border-linea bg-blanco">
             <table id="tabla-cuentas" class="w-full min-w-[56rem] border-collapse text-left text-[15px]">
                 <thead class="border-b border-linea text-sm text-tinta-suave">
                     <tr>
@@ -234,10 +229,7 @@
                         @php
                             $rutaDetalle = $puedeEditar ? route('admin.cuentas.show', $cuenta) : route('public.cuentas.show', $cuenta);
                         @endphp
-                        <tr class="fila-cuenta align-top transition-[background-color] duration-150 hover:bg-neutro/60"
-                            data-nombre="{{ $normalizar($cuenta->cuenta) }}"
-                            data-tipo="{{ $cuenta->tipocuenta->value }}"
-                            @unless ($coincide($cuenta)) hidden @endunless>
+                        <tr class="align-top transition-[background-color] duration-150 hover:bg-neutro/60">
                             <td class="px-5 py-4 tabular-nums text-tinta-suave">{{ $cuenta->codigo }}</td>
                             <th scope="row" class="px-5 py-4 font-semibold text-azul">
                                 <a href="{{ $rutaDetalle }}" class="hover:underline">{{ $cuenta->cuenta }}</a>
@@ -251,7 +243,7 @@
                                 <div class="flex items-center justify-end gap-2">
                                     <a href="{{ $rutaDetalle }}" class="btn btn-secundario btn-chico">
                                         <x-icono nombre="archivo" class="size-4" />
-                                        Ver cuenta T
+                                        Ver cuenta
                                     </a>
 
                                     @if ($puedeEditar)
@@ -285,37 +277,30 @@
                     @empty
                         <tr>
                             <td colspan="6" class="px-5 py-12 text-center">
-                                <p class="text-tinta-suave">No hay cuentas registradas todavía.</p>
-                                @if ($puedeEditar)
-                                    <a href="{{ route('admin.cuentas.create') }}" class="btn btn-secundario mt-4">
-                                        <x-icono nombre="mas" class="size-4" />
-                                        Nueva cuenta
+                                @if ($totalCatalogo === 0)
+                                    <p class="text-tinta-suave">No hay cuentas registradas todavía.</p>
+                                    @if ($puedeEditar)
+                                        <a href="{{ route('admin.cuentas.create') }}" class="btn btn-secundario mt-4">
+                                            <x-icono nombre="mas" class="size-4" />
+                                            Nueva cuenta
+                                        </a>
+                                    @endif
+                                @else
+                                    <p class="text-tinta-suave">No se encontraron cuentas con los filtros aplicados.</p>
+                                    <a href="{{ $rutaIndice }}" class="btn btn-secundario mt-4">
+                                        <x-icono nombre="cerrar" class="size-4" />
+                                        Limpiar filtros
                                     </a>
                                 @endif
                             </td>
                         </tr>
                     @endforelse
-
-                    @if ($cuentas->isNotEmpty())
-                        {{-- Se muestra cuando los filtros no dejan ninguna cuenta visible. --}}
-                        <tr id="fila-sin-resultados" @if ($visibles > 0) hidden @endif>
-                            <td colspan="6" class="px-5 py-12 text-center">
-                                <p class="text-tinta-suave">No se encontraron cuentas con los filtros aplicados.</p>
-                                <a href="{{ $rutaIndice }}" id="btn-limpiar-vacio" class="btn btn-secundario mt-4">
-                                    <x-icono nombre="cerrar" class="size-4" />
-                                    Limpiar filtros
-                                </a>
-                            </td>
-                        </tr>
-                    @endif
                 </tbody>
             </table>
         </div>
-    </div>
 
-    @if ($cuentas->isNotEmpty())
-        <script src="{{ asset('js/admin/contables/cuentas.js') }}" defer></script>
-    @endif
+        <x-paginacion :paginador="$cuentas" nombre="cuentas" />
+    </div>
 
     @if ($puedeEditar)
         <script src="{{ asset('js/admin/contables/cuentas-importar.js') }}" defer></script>

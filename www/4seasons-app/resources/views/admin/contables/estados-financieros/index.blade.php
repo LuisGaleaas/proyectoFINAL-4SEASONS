@@ -34,14 +34,13 @@
         ];
     @endphp
 
-    <link rel="stylesheet" href="{{ asset('css/admin/estados-financieros.css') }}">
-
-    <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
+    {{-- Impresión: hoja carta vertical (@page estados-financieros en resources/css/app.css) y colores exactos --}}
+    <div class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 print:max-w-none print:p-0 print:[page:estados-financieros] print:[-webkit-print-color-adjust:exact] print:[print-color-adjust:exact]">
 
         {{-- Encabezado institucional exclusivo para impresión / PDF --}}
         <div class="mb-6 hidden items-center justify-between border-b-2 border-azul pb-4 print:flex">
             <div class="flex items-center gap-4">
-                <img src="{{ asset('images/marca/4seasons-logo.svg') }}" alt="4Seasons" class="logo-print h-12 w-auto" />
+                <img src="{{ asset('images/marca/4seasons-logo.svg') }}" alt="4Seasons" class="h-12 w-auto print:h-auto print:w-[150px]" />
                 <div>
                     <h2 class="text-xl font-bold text-azul">{{ $nombreEmpresa }}</h2>
                     <p class="text-xs text-tinta-suave">
@@ -165,7 +164,7 @@
 
             {{-- ESTADO DE RESULTADOS --}}
             <article data-ef-panel="resultados" aria-labelledby="titulo-resultados"
-                     class="overflow-hidden rounded-marca border border-linea bg-blanco">
+                     class="overflow-hidden rounded-marca border border-linea bg-blanco print:break-inside-avoid">
                 <header class="border-b border-linea px-5 py-4">
                     <h2 id="titulo-resultados" class="text-lg font-semibold text-azul">Estado de resultados integral</h2>
                     <p class="mt-1 text-[15px] text-tinta-suave tabular-nums">Del {{ $inicio }} al {{ $corte }} (USD)</p>
@@ -246,7 +245,7 @@
 
             {{-- ESTADO DE CAMBIOS EN EL PATRIMONIO --}}
             <article data-ef-panel="patrimonio" aria-labelledby="titulo-patrimonio"
-                     class="overflow-hidden rounded-marca border border-linea bg-blanco">
+                     class="overflow-hidden rounded-marca border border-linea bg-blanco print:break-inside-avoid">
                 <header class="border-b border-linea px-5 py-4">
                     <h2 id="titulo-patrimonio" class="text-lg font-semibold text-azul">Estado de cambios en el patrimonio</h2>
                     <p class="mt-1 text-[15px] text-tinta-suave tabular-nums">Del {{ $inicio }} al {{ $corte }} (USD)</p>
@@ -304,7 +303,7 @@
 
             {{-- ESTADO DE SITUACIÓN FINANCIERA --}}
             <article data-ef-panel="balance" aria-labelledby="titulo-balance"
-                     class="overflow-hidden rounded-marca border border-linea bg-blanco">
+                     class="overflow-hidden rounded-marca border border-linea bg-blanco print:break-inside-avoid">
                 <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-linea px-5 py-4">
                     <div class="min-w-0">
                         <h2 id="titulo-balance" class="text-lg font-semibold text-azul">Estado de situación financiera</h2>
@@ -448,7 +447,7 @@
 
             {{-- ESTADO DE FLUJOS DE EFECTIVO --}}
             <article data-ef-panel="flujos" aria-labelledby="titulo-flujos"
-                     class="overflow-hidden rounded-marca border border-linea bg-blanco">
+                     class="overflow-hidden rounded-marca border border-linea bg-blanco print:break-inside-avoid">
                 <header class="border-b border-linea px-5 py-4">
                     <h2 id="titulo-flujos" class="text-lg font-semibold text-azul">Estado de flujos de efectivo</h2>
                     <p class="mt-1 text-[15px] text-tinta-suave tabular-nums">
