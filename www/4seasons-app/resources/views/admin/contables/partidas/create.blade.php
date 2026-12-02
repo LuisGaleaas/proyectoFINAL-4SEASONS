@@ -157,5 +157,6 @@
         @include('admin.contables.partidas._movimiento', ['idx' => '__IDX__', 'fila' => []])
     </template>
 
+    <script src="{{ asset('js/admin/contables/partidas/buscador-cuentas.js') }}" defer></script>
     <script src="{{ asset('js/admin/contables/partidas/create.js') }}" defer></script>
 @endsection

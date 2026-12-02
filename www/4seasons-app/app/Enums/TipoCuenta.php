@@ -2,9 +2,8 @@
 
 namespace App\Enums;
 
-/**
- * Tipos de cuenta del catálogo contable.
- */
+
+//Tipos de cuenta del catalogo contable
 enum TipoCuenta: string
 {
     case ActivoCorriente = 'Activo Corriente';

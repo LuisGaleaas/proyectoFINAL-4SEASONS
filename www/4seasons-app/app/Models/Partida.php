@@ -29,6 +29,8 @@ class Partida extends Model
         'numerodocumento',
         'usuario_id'
     ];
+
+    //Casting de los registros de la partidas
     protected function casts(): array
     {
         return [
@@ -49,6 +51,7 @@ class Partida extends Model
         return $this->hasMany(DetallePartida::class, 'partida_id');
     }
 
+    //Metodo par retornar el total de cargo de la transacción
     protected function totalCargo(): Attribute
     {
         return Attribute::make(
@@ -56,6 +59,7 @@ class Partida extends Model
         );
     }
 
+    //Metodo par retornar el total de abono de la transacción
     protected function totalAbono(): Attribute
     {
         return Attribute::make(
@@ -63,6 +67,7 @@ class Partida extends Model
         );
     }
 
+    //Metodo para validar que la partida doble cuadre
     protected function estaCuadrada(): Attribute
     {
         return Attribute::make(

@@ -37,7 +37,9 @@ document.addEventListener("DOMContentLoaded", function () {
             document.getElementById("btn-add-movimiento").addEventListener("click", function () {
                 const html = plantilla.innerHTML.replaceAll("__IDX__", siguienteIdx++);
                 tbody.insertAdjacentHTML("beforeend", html);
-                tbody.lastElementChild.querySelector("select").focus();
+                const fila = tbody.lastElementChild;
+                window.BuscadorCuentas?.init(fila);
+                fila.querySelector("[data-bc-input]").focus();
             });
 
             tbody.addEventListener("input", function (e) {
@@ -59,5 +61,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             });
 
+            window.BuscadorCuentas?.init(tbody);
             recalcular();
         });

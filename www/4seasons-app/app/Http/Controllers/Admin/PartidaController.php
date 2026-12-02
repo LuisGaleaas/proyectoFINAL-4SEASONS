@@ -16,13 +16,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PartidaController extends Controller
 {
+    //Campos que no pertenecen a la clase de partidas
     private const CAMPOS_NO_PARTIDA = ['detalles', 'documento', 'eliminar_documento'];
 
-    /** Cantidad de partidas que se muestran por página en el registro. */
+    //Cantidad de partidas que se muestran por pagina en el registro
     private const PARTIDAS_POR_PAGINA = 15;
+
 
     public function index(Request $request): View|RedirectResponse
     {
+        //Validación de campos de filtrado de las partidas
         $validador = Validator::make($request->query(), [
             'asiento' => ['nullable', 'integer', 'min:1'],
             'fecha_inicio' => ['nullable', 'date_format:Y-m-d'],
@@ -36,11 +39,13 @@ class PartidaController extends Controller
             'fecha_fin.after_or_equal' => 'La fecha de fin debe ser igual o posterior a la fecha de inicio.',
         ]);
 
+        //Validación de los datos ingresados por el usuario
         $asiento = is_string($request->query('asiento')) ? trim($request->query('asiento')) : '';
         $fechaInicio = is_string($request->query('fecha_inicio')) ? trim($request->query('fecha_inicio')) : '';
         $fechaFin = is_string($request->query('fecha_fin')) ? trim($request->query('fecha_fin')) : '';
         $filtroValido = ! $validador->fails();
 
+        //Obteniendo los datos de la partidas según el filtro en orden descendente
         $partidas = Partida::with(['detalles.cuenta', 'usuario'])
             ->when($filtroValido && $asiento !== '', fn ($q) => $q->where('asiento', (int) $asiento))
             ->when($filtroValido && $fechaInicio !== '', fn ($q) => $q->whereDate('fecha', '>=', $fechaInicio))
@@ -54,6 +59,7 @@ class PartidaController extends Controller
             return redirect()->to($partidas->url($partidas->lastPage()));
         }
 
+        //Retorno de vista a mostrar y datos a enviar
         return view('admin.contables.partidas.index', [
             'partidas' => $partidas,
             'asiento' => $asiento,
@@ -67,12 +73,15 @@ class PartidaController extends Controller
 
     public function create(): View|RedirectResponse
     {
+        //Obteniendo los datos de las cuentas contables
         $cuentas = Cuenta::orderBy('codigo')->get(['id', 'codigo', 'cuenta']);
 
+        //Validando si existen cuentas contables
         if ($cuentas->isEmpty()) {
             return redirect()->route('admin.cuentas.create')->with('status', 'Primero registra al menos una cuenta antes de crear partidas.');
         }
-
+        
+        //Retorno de vista a mostrar y datos a enviar a la vista
         return view('admin.contables.partidas.create', [
             'partida' => new Partida([
                 'fecha' => now()->toDateString(),
@@ -84,17 +93,26 @@ class PartidaController extends Controller
 
     public function store(PartidaRequest $request): RedirectResponse
     {
+        //Insertando los datos enviados por el fomulario
         $partida = DB::transaction(function () use ($request) {
+
+            //Almacenando los datos de la tabla partida
             $partida = Partida::create([
+                //Almacena los datos del formurio a excepción de los campos que no son de la partida
                 ...$request->safe()->except(self::CAMPOS_NO_PARTIDA),
+                //Malcenando el usuario que registró la partida
                 'usuario_id' => $request->user()->id,
             ]);
 
+            //Capturando los detalles de la partida
             $this->guardarDetalles($partida, $request->validated('detalles'));
 
+
+            //Validando y almacenando el documento de evidencia
             if ($request->hasFile('documento')) {
                 $partida->evidenciaDocumentoSave($request->file('documento'));
             }
+
 
             return $partida;
         });
@@ -172,6 +190,7 @@ class PartidaController extends Controller
         );
     }
 
+    //Metodo para guardar los detalles de la partida
     private function guardarDetalles(Partida $partida, array $detalles): void
     {
         foreach ($detalles as $detalle) {
