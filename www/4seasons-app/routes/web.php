@@ -9,9 +9,9 @@ use App\Http\Controllers\Admin\EmpresaController;
 use App\Http\Controllers\Admin\EstadoFinancieroController;
 use App\Http\Controllers\Admin\EvidenciaDocumentalController;
 use App\Http\Controllers\Admin\PartidaController;
+use App\Http\Controllers\Admin\LibroMayorController;
 use App\Http\Controllers\EvaluacionController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\LibroMayorController;
 
 
 //inicio
@@ -32,15 +32,9 @@ Route::middleware(['auth', 'prevent-back-history', 'role:' . UserRole::ADMIN->va
     Route::get('/estados-financieros', [EstadoFinancieroController::class, 'index'])->name('public.estados-financieros.index');
     Route::get('/estados-financieros/exportar-excel', [EstadoFinancieroController::class, 'exportarExcel'])->name('public.estados-financieros.excel');
     Route::get('/estados-financieros/exportar-csv', [EstadoFinancieroController::class, 'exportarCsv'])->name('public.estados-financieros.csv');
-
-    Route::get('/libro-mayor', [LibroMayorController::class, 'index'])
-        ->name('public.libro-mayor.index');
-
-    Route::get('/libro-mayor/exportar-excel', [LibroMayorController::class, 'exportarExcel'])
-        ->name('public.libro-mayor.excel');
-
-    Route::get('/libro-mayor/exportar-csv', [LibroMayorController::class, 'exportarCsv'])
-        ->name('public.libro-mayor.csv');
+    Route::get('/libro-mayor', [LibroMayorController::class, 'index'])->name('public.libro-mayor.index');
+    Route::get('/libro-mayor/exportar-excel', [LibroMayorController::class, 'exportarExcel'])->name('public.libro-mayor.excel');
+    Route::get('/libro-mayor/exportar-csv', [LibroMayorController::class, 'exportarCsv'])->name('public.libro-mayor.csv');
 });
 
 //autenticación

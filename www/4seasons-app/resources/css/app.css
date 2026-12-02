@@ -1,11 +1,3 @@
-/* Hallmark · shape: decision-first portada · genre: editorial · theme: brand · brand: 4Seasons (spec 2026-11-22, 4seasonsv.com + /css/4seasons.css) · job: try, the action in the hero and in the closing band
- * paper: #F2F2F2 · accent: #16B7A4 · display: Outfit 600 · body: Outfit 400 · hero: split, head on columns 1 to 7, the indicators panel on 8 to 12 · nav: wordmark, two links and one quiet outline action · footer: white wordmark over the brand line, project and team columns · signature: the four indicators the system calculates, set large in the hero
- * axes: light/geometric-sans/cool · posture: brand blue blocks, aqua only on actions · surface: absolute · copy: verbatim (textos del proyecto Django, a pedido del usuario) · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4 · weakest: P, a portada can read as a brochure; it opens on what the system does and the indicators it calculates, with no figures taken from the database */
-/* Hallmark · waive 7b · surface: absolute, the white band sits on the #F2F2F2 neutro paper · the 4Seasons brandbook lists #FFFFFF as its own surface colour for the metodología band */
-/* Hallmark · answered F16 · ::selection, caret-color and scrollbar-color are set in the base layer below */
-/* Hallmark · redesign: restyle · scope: app · screens: /login, /admin, /admin/empresas/*, /admin/alternativas/*, /dashboard · theme: brand (locked from the portada) · forms: label over field, units inside the field, one aqua primary per screen, icons as SVG beside the text, never glyphs or emoji · states: peligro/exito/aviso tokens replace the stock rose, emerald, amber, sky and slate · copy: sentence case, eyebrows folded, middle-dot strings split */
-
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -188,4 +180,13 @@
     }
 }
 
-@import "./libro-mayor.css";
+/* Hojas de impresión con nombre: solo afectan a la vista que las pide con la clase print:[page:nombre] */
+@page estados-financieros {
+    size: letter portrait;
+    margin: 1.2cm;
+}
+
+@page libro-mayor {
+    size: letter landscape;
+    margin: 1.1cm;
+}

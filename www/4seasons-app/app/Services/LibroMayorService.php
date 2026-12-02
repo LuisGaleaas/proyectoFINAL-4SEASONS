@@ -11,19 +11,32 @@ use Illuminate\Support\Collection;
 
 class LibroMayorService
 {
+    //Zona horaria de la empresa, usada para saber cuál es el mes en curso
+    private const ZONA_HORARIA_LOCAL = 'America/El_Salvador';
+
     /**
      * Genera los folios del Libro Mayor por cuenta con saldo de apertura,
      * movimientos cronológicos con saldo corrido y totales del período.
      */
     public function generar(?int $cuentaId = null, ?string $fechaInicio = null, ?string $fechaCorte = null, bool $soloConActividad = false): array
     {
-        $fechaFin = $fechaCorte
-            ? Carbon::parse($fechaCorte)->toDateString()
-            : (Partida::max('fecha') ?? now()->toDateString());
+        // Por defecto, el mes en curso según la hora de El Salvador (la app guarda en UTC)
+        $hoy = now(self::ZONA_HORARIA_LOCAL);
+        $inicioMesActual = $hoy->copy()->startOfMonth()->toDateString();
+        $finMesActual = $hoy->copy()->endOfMonth()->toDateString();
 
-        $fechaIni = $fechaInicio
-            ? Carbon::parse($fechaInicio)->toDateString()
-            : (Partida::min('fecha') ?? Carbon::parse($fechaFin)->startOfMonth()->toDateString());
+        $fechaIni = $fechaInicio ? Carbon::parse($fechaInicio)->toDateString() : null;
+        $fechaFin = $fechaCorte ? Carbon::parse($fechaCorte)->toDateString() : null;
+
+        if ($fechaIni === null && $fechaFin === null) {
+            [$fechaIni, $fechaFin] = [$inicioMesActual, $finMesActual];
+        } elseif ($fechaIni === null) {
+            // Solo «hasta»: desde el primer día de ese mes
+            $fechaIni = Carbon::parse($fechaFin)->startOfMonth()->toDateString();
+        } elseif ($fechaFin === null) {
+            // Solo «desde»: hasta el fin del mes actual (o del mes elegido, si es posterior)
+            $fechaFin = max($finMesActual, Carbon::parse($fechaIni)->endOfMonth()->toDateString());
+        }
 
         if ($fechaIni > $fechaFin) {
             [$fechaIni, $fechaFin] = [$fechaFin, $fechaIni];
@@ -88,6 +101,7 @@ class LibroMayorService
 
                 return [
                     'id' => $det->id,
+                    'partida_id' => $det->partida_id,
                     'fecha' => Carbon::parse($det->partida->fecha)->format('d/m/Y'),
                     'fecha_iso' => Carbon::parse($det->partida->fecha)->toDateString(),
                     'asiento' => $det->partida->asiento,
@@ -132,6 +146,7 @@ class LibroMayorService
         return [
             'fecha_inicio' => $fechaIni,
             'fecha_corte' => $fechaFin,
+            'es_mes_actual' => $fechaIni === $inicioMesActual && $fechaFin === $finMesActual,
             'cuenta_id' => $cuentaId,
             'solo_con_actividad' => $soloConActividad,
             'cuentas_catalogo' => $todasCuentas,

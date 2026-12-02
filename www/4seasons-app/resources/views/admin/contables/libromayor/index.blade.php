@@ -1,324 +1,322 @@
 @extends('layouts.app')
 
-@section('title', '4Seasons | Libro Mayor')
+@section('title', '4Seasons | Libro mayor')
 
 @section('content')
-    <div id="libro-mayor-app" class="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 lg:px-8">
-        {{-- Encabezado exclusivo para impresión / PDF --}}
+    @php
+        $nombreEmpresa = $empresa->nombre ?? '4Seasons';
+        $prefijoPartidas = auth()->check() && in_array(auth()->user()->role->value, ['admin', 'contador']) ? 'admin' : 'public';
+
+        $fmt = fn (string $f) => \Illuminate\Support\Carbon::parse($f)->format('d/m/Y');
+        $inicio = $fmt($mayor['fecha_inicio']);
+        $corte = $fmt($mayor['fecha_corte']);
+
+        // Montos: negativos con signo (saldo contrario a la naturaleza de la cuenta)
+        $dinero = fn (float|int $v): string => ($v < 0 ? '-$' : '$') . number_format(abs($v), 2);
+        $tono = fn (float|int $v): string => $v < 0 ? 'text-peligro' : '';
+
+        $urlExcel = route('public.libro-mayor.excel', request()->query());
+        $urlCsv = route('public.libro-mayor.csv', request()->query());
+
+        $hayFiltros = request()->hasAny(['cuenta_id', 'fecha_inicio', 'fecha_corte', 'solo_actividad']);
+        $diferencia = round($mayor['total_cargos'] - $mayor['total_abonos'], 2);
+        $cuentaFiltrada = $mayor['cuenta_id'] !== null;
+    @endphp
+
+    {{-- Impresión: hoja carta horizontal (@page libro-mayor en resources/css/app.css) y colores exactos --}}
+    <div id="libro-mayor" class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 print:max-w-none print:p-0 print:[page:libro-mayor] print:[-webkit-print-color-adjust:exact] print:[print-color-adjust:exact]">
+
+        {{-- Encabezado institucional exclusivo para impresión / PDF --}}
         <div class="mb-6 hidden items-center justify-between border-b-2 border-azul pb-4 print:flex">
             <div class="flex items-center gap-4">
-                <img src="{{ asset('images/marca/4seasons-logo.svg') }}"
-                     alt="4Seasons"
-                     class="lm-logo-print h-12 w-auto" />
+                <img src="{{ asset('images/marca/4seasons-logo.svg') }}" alt="4Seasons" class="h-12 w-auto print:h-auto print:w-[150px]" />
                 <div>
-                    <p class="text-xs font-semibold tracking-wider text-aqua-600 uppercase">
-                        Contabilidad General · Registro Oficial
-                    </p>
-                    <h2 class="text-xl font-bold text-azul">
-                        {{ $empresa->nombre ?? '4Seasons' }} — Libro Mayor
-                    </h2>
+                    <h2 class="text-xl font-bold text-azul">{{ $nombreEmpresa }}</h2>
                     <p class="text-xs text-tinta-suave">
                         {{ $empresa->giro ?? 'Comercialización de prendas de vestir y accesorios' }}
                     </p>
                 </div>
             </div>
             <div class="text-right text-xs text-azul">
-                <p class="font-semibold">Libro Mayor Analítico</p>
-                <p>
-                    Período: <strong>{{ \Illuminate\Support\Carbon::parse($mayor['fecha_inicio'])->format('d/m/Y') }}</strong>
-                    al <strong>{{ \Illuminate\Support\Carbon::parse($mayor['fecha_corte'])->format('d/m/Y') }}</strong>
-                </p>
-                <p>Moneda: Dólares (USD)</p>
+                <p class="font-semibold">Libro mayor</p>
+                <p>Período: <strong>{{ $inicio }}</strong> al <strong>{{ $corte }}</strong></p>
+                <p>Moneda: dólares (USD)</p>
             </div>
         </div>
 
-        {{-- Encabezado principal en pantalla --}}
-        <div class="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-linea pb-6 print:hidden">
-            <div>
-                <p class="text-sm font-medium text-aqua-600">
-                    Contabilidad General · Folios Analíticos
-                </p>
-                <h1 class="mt-1 text-3xl font-semibold tracking-[-0.02em] text-azul">
-                    Libro Mayor
+        {{-- Encabezado en pantalla --}}
+        <div class="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-linea pb-8 print:hidden">
+            <div class="min-w-0 max-w-2xl">
+                <h1 class="text-3xl leading-tight font-semibold tracking-[-0.02em] text-azul sm:text-4xl">
+                    Libro mayor
                 </h1>
-                <p class="mt-1 text-sm text-tinta-suave">
-                    Movimientos cronológicos y saldos corridos por cuenta del
-                    <strong class="text-azul">{{ \Illuminate\Support\Carbon::parse($mayor['fecha_inicio'])->format('d/m/Y') }}</strong>
-                    al
-                    <strong class="text-azul">{{ \Illuminate\Support\Carbon::parse($mayor['fecha_corte'])->format('d/m/Y') }}</strong>
+                <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
+                    {{ $nombreEmpresa }}: movimientos de cada cuenta en orden cronológico, con su saldo corrido, en dólares (USD).
                 </p>
             </div>
 
-            {{-- Exportaciones e impresión --}}
-            <div class="flex flex-wrap items-center gap-2.5">
-                <a href="{{ route('public.libro-mayor.excel', request()->query()) }}"
-                   class="inline-flex h-10 items-center gap-1.5 rounded-marca-sm bg-emerald-700 px-3.5 text-sm font-medium text-blanco transition hover:bg-emerald-800">
-                    Excel (.xlsx)
+            <div class="flex flex-wrap gap-3">
+                <a href="{{ $urlExcel }}" class="btn btn-secundario">
+                    <x-icono nombre="flecha-abajo" class="size-5" />
+                    Excel
                 </a>
-
-                <a href="{{ route('public.libro-mayor.csv', request()->query()) }}"
-                   class="inline-flex h-10 items-center gap-1.5 rounded-marca-sm border border-emerald-700/40 bg-emerald-50 px-3.5 text-sm font-medium text-emerald-800 transition hover:bg-emerald-100">
+                <a href="{{ $urlCsv }}" class="btn btn-secundario">
+                    <x-icono nombre="flecha-abajo" class="size-5" />
                     CSV
                 </a>
-
-                <button type="button"
-                        id="btn-lm-print"
-                        class="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-marca-sm border border-azul/30 bg-blanco px-3.5 text-sm font-medium text-azul transition hover:border-azul">
+                <button type="button" onclick="window.print()" class="btn btn-secundario">
+                    <x-icono nombre="imprimir" class="size-5" />
                     Imprimir / PDF
                 </button>
             </div>
         </div>
 
-        {{-- Panel de Filtros --}}
-        <form method="GET"
-              action="{{ route('public.libro-mayor.index') }}"
-              class="mb-8 rounded-marca border border-linea bg-blanco p-5 shadow-xs print:hidden">
-            <div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
-                <div class="lg:col-span-4">
-                    <label for="cuenta_id" class="mb-1 block text-xs font-medium text-azul">
-                        Cuenta contable
-                    </label>
-                    <select id="cuenta_id"
-                            name="cuenta_id"
-                            class="h-10 w-full rounded-marca-sm border border-linea bg-blanco px-3 text-sm text-azul focus:border-aqua focus:outline-none">
-                        <option value="">Todas las cuentas del catálogo ({{ $mayor['cuentas_catalogo']->count() }})</option>
+        {{-- Filtro por período y cuenta --}}
+        <form method="GET" action="{{ url()->current() }}" aria-labelledby="titulo-filtro-mayor"
+              class="mt-8 rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6 print:hidden">
+            <h2 id="titulo-filtro-mayor" class="text-base font-semibold text-azul">Período y cuenta</h2>
+            <p class="mt-1 text-sm text-tinta-suave">
+                Por defecto se muestra el mes actual. Cada cuenta abre con su saldo al inicio del período
+                (saldo inicial del catálogo más los movimientos anteriores).
+            </p>
+
+            <div class="mt-4 flex flex-wrap items-end gap-3">
+                <div class="w-full sm:min-w-72 sm:flex-1">
+                    <label for="cuenta_id" class="etiqueta">Cuenta</label>
+                    <select id="cuenta_id" name="cuenta_id" class="campo">
+                        <option value="">Todas las cuentas ({{ $mayor['cuentas_catalogo']->count() }})</option>
                         @foreach ($mayor['cuentas_catalogo'] as $c)
                             <option value="{{ $c->id }}" @selected($mayor['cuenta_id'] === $c->id)>
-                                {{ $c->codigo }} — {{ $c->cuenta }}
+                                {{ $c->codigo }} · {{ $c->cuenta }}
                             </option>
                         @endforeach
                     </select>
                 </div>
 
-                <div class="lg:col-span-2">
-                    <label for="fecha_inicio" class="mb-1 block text-xs font-medium text-azul">
-                        Fecha inicio
-                    </label>
-                    <input type="date"
-                           id="fecha_inicio"
-                           name="fecha_inicio"
+                <div class="w-full sm:w-44">
+                    <label for="fecha_inicio" class="etiqueta">Desde</label>
+                    <input type="date" id="fecha_inicio" name="fecha_inicio"
                            value="{{ $mayor['fecha_inicio'] }}"
-                           class="h-10 w-full rounded-marca-sm border border-linea bg-blanco px-3 text-sm text-azul focus:border-aqua focus:outline-none" />
+                           max="{{ $mayor['fecha_corte'] }}"
+                           class="campo tabular-nums" />
                 </div>
 
-                <div class="lg:col-span-2">
-                    <label for="fecha_corte" class="mb-1 block text-xs font-medium text-azul">
-                        Fecha fin
-                    </label>
-                    <input type="date"
-                           id="fecha_corte"
-                           name="fecha_corte"
+                <div class="w-full sm:w-44">
+                    <label for="fecha_corte" class="etiqueta">Hasta (corte)</label>
+                    <input type="date" id="fecha_corte" name="fecha_corte"
                            value="{{ $mayor['fecha_corte'] }}"
-                           class="h-10 w-full rounded-marca-sm border border-linea bg-blanco px-3 text-sm text-azul focus:border-aqua focus:outline-none" />
+                           min="{{ $mayor['fecha_inicio'] }}"
+                           class="campo tabular-nums" />
                 </div>
 
-                <div class="lg:col-span-2">
-                    <label class="flex h-10 cursor-pointer items-center gap-2 rounded-marca-sm border border-linea bg-neutro/50 px-3 text-xs font-medium text-azul">
-                        <input type="checkbox"
-                               name="solo_actividad"
-                               value="1"
-                               @checked($mayor['solo_con_actividad'])
-                               class="rounded border-linea text-azul focus:ring-aqua" />
-                        <span>Solo con saldo/mov.</span>
-                    </label>
-                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primario">Aplicar filtro</button>
 
-                <div class="flex gap-2 lg:col-span-2">
-                    <button type="submit"
-                            class="h-10 flex-1 cursor-pointer rounded-marca-sm bg-azul px-4 text-sm font-medium text-blanco hover:bg-azul-700">
-                        Filtrar
-                    </button>
-                    @if (request()->hasAny(['cuenta_id', 'fecha_inicio', 'fecha_corte', 'solo_actividad']))
-                        <a href="{{ route('public.libro-mayor.index') }}"
-                           title="Limpiar filtros"
-                           class="inline-flex h-10 items-center justify-center rounded-marca-sm border border-linea px-3 text-xs font-medium text-tinta-suave hover:border-azul hover:text-azul">
-                            Limpiar
+                    @if ($hayFiltros)
+                        <a href="{{ url()->current() }}" class="btn btn-fantasma">
+                            <x-icono nombre="cerrar" class="size-4" />
+                            {{ $mayor['es_mes_actual'] ? 'Quitar filtro' : 'Volver al mes actual' }}
                         </a>
                     @endif
                 </div>
             </div>
 
-            {{-- Buscador rápido en vivo y controles de acordeón --}}
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-linea pt-4">
-                <div class="relative w-full sm:w-80">
-                    <input type="search"
-                           id="lm-buscador-rapido"
-                           placeholder="Buscar código, cuenta o concepto en pantalla..."
-                           class="h-9 w-full rounded-marca-sm border border-linea bg-neutro/40 px-3 text-xs text-azul placeholder:text-tinta-suave focus:border-aqua focus:bg-blanco focus:outline-none" />
-                </div>
-
-                <div class="flex items-center gap-2 text-xs">
-                    <button type="button"
-                            id="btn-lm-expandir"
-                            class="cursor-pointer rounded-marca-sm border border-linea px-3 py-1.5 font-medium text-azul hover:border-azul">
-                        Expandir todos
-                    </button>
-                    <button type="button"
-                            id="btn-lm-colapsar"
-                            class="cursor-pointer rounded-marca-sm border border-linea px-3 py-1.5 font-medium text-azul hover:border-azul">
-                        Colapsar todos
-                    </button>
-                </div>
-            </div>
+            <label class="mt-4 inline-flex cursor-pointer items-center gap-2.5 text-[15px] text-azul">
+                <input type="checkbox" name="solo_actividad" value="1" @checked($mayor['solo_con_actividad'])
+                       class="size-4 accent-aqua-600" />
+                Solo cuentas con saldo o movimientos
+            </label>
         </form>
 
-        {{-- Tarjetas resumen de control del Libro Mayor --}}
-        <div class="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div class="rounded-marca border border-linea bg-blanco p-4">
-                <span class="text-xs font-medium text-tinta-suave">Folios Mostrados</span>
-                <p class="mt-1 text-xl font-semibold text-azul tabular-nums">
-                    {{ $mayor['total_folios'] }} <span class="text-xs font-normal text-tinta-suave">cuentas</span>
-                </p>
+        <p role="status" class="mt-4 text-[15px] text-tinta-suave print:hidden">
+            {{ $mayor['es_mes_actual'] ? 'Mes actual:' : '' }}
+            {{ $mayor['total_movimientos'] }} {{ $mayor['total_movimientos'] === 1 ? 'movimiento' : 'movimientos' }}
+            en {{ $mayor['total_folios'] }} {{ $mayor['total_folios'] === 1 ? 'cuenta' : 'cuentas' }}
+            del {{ $inicio }} al {{ $corte }}
+        </p>
+
+        @if ($mayor['total_movimientos'] === 0)
+            <div role="alert" class="aviso mt-4 bg-aviso-100 text-aviso print:hidden">
+                <x-icono nombre="alerta" class="mt-0.5 size-5" />
+                <p>No hay movimientos en este rango. El mayor solo muestra los saldos de apertura de cada cuenta.</p>
+            </div>
+        @endif
+
+        {{-- Indicadores del período --}}
+        <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="rounded-marca border border-linea bg-blanco p-5">
+                <p class="text-sm text-tinta-suave">Cuentas mostradas</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums text-azul">{{ $mayor['total_folios'] }}</p>
             </div>
 
-            <div class="rounded-marca border border-linea bg-blanco p-4">
-                <span class="text-xs font-medium text-tinta-suave">Total Cargos (Debe)</span>
-                <p class="mt-1 text-xl font-semibold text-azul tabular-nums">
-                    ${{ number_format($mayor['total_cargos'], 2) }}
-                </p>
+            <div class="rounded-marca border border-linea bg-blanco p-5">
+                <p class="text-sm text-tinta-suave">Total debe (cargos)</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums text-azul">{{ $dinero($mayor['total_cargos']) }}</p>
             </div>
 
-            <div class="rounded-marca border border-linea bg-blanco p-4">
-                <span class="text-xs font-medium text-tinta-suave">Total Abonos (Haber)</span>
-                <p class="mt-1 text-xl font-semibold text-azul tabular-nums">
-                    ${{ number_format($mayor['total_abonos'], 2) }}
-                </p>
+            <div class="rounded-marca border border-linea bg-blanco p-5">
+                <p class="text-sm text-tinta-suave">Total haber (abonos)</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums text-azul">{{ $dinero($mayor['total_abonos']) }}</p>
             </div>
 
-            <div class="rounded-marca border border-linea bg-blanco p-4">
-                <span class="text-xs font-medium text-tinta-suave">Verificación Sumas Iguales</span>
-                @if ($mayor['cuadra_mayor'] || $mayor['cuenta_id'])
-                    <p class="mt-1 text-sm font-semibold text-emerald-700">
-                        {{ $mayor['cuenta_id'] ? 'Folio individual filtrado' : '✔ Debe = Haber Cuadrado' }}
+            <div class="rounded-marca border border-linea bg-blanco p-5">
+                <p class="text-sm text-tinta-suave">Sumas iguales</p>
+                @if ($cuentaFiltrada)
+                    <p class="mt-1 text-[15px] font-medium text-tinta-suave">No aplica a una sola cuenta</p>
+                @elseif ($mayor['cuadra_mayor'])
+                    <p class="mt-1 flex items-center gap-1.5 text-2xl font-semibold text-exito">
+                        <x-icono nombre="check" class="size-6" />
+                        Cuadra
                     </p>
                 @else
-                    <p class="mt-1 text-sm font-semibold text-rose-700">
-                        ⚠ Diferencia en cargos/abonos
-                    </p>
+                    <p class="mt-1 text-2xl font-semibold tabular-nums text-peligro">{{ $dinero(abs($diferencia)) }}</p>
+                    <p class="text-sm text-peligro">de diferencia entre debe y haber</p>
                 @endif
             </div>
         </div>
 
-        {{-- Listado de Folios del Libro Mayor --}}
-        <div id="lm-folios-container" class="space-y-6">
+        @if ($mayor['folios']->isNotEmpty())
+            {{-- Búsqueda en pantalla y control de cuentas desplegadas --}}
+            <div class="mt-8 flex flex-wrap items-end justify-between gap-3 border-b border-linea pb-4 print:hidden">
+                <div class="w-full sm:w-80">
+                    <label for="lm-buscar" class="etiqueta">Buscar en el mayor</label>
+                    <input type="search" id="lm-buscar" autocomplete="off"
+                           placeholder="Código, cuenta, concepto o documento"
+                           aria-controls="lm-folios"
+                           class="campo campo-compacto" />
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" data-lm-todos="abrir" class="btn btn-secundario btn-chico">Expandir todas</button>
+                    <button type="button" data-lm-todos="cerrar" class="btn btn-secundario btn-chico">Contraer todas</button>
+                </div>
+            </div>
+
+            <p id="lm-sin-resultados" role="status" class="mt-6 rounded-marca border border-linea bg-blanco px-5 py-10 text-center text-tinta-suave print:hidden" hidden>
+                Ninguna cuenta ni movimiento coincide con la búsqueda.
+            </p>
+        @endif
+
+        {{-- Folios del mayor, uno por cuenta --}}
+        <div id="lm-folios" class="mt-6 space-y-6">
             @forelse ($mayor['folios'] as $folio)
-                <article class="lm-folio-card overflow-hidden rounded-marca border border-linea bg-blanco shadow-xs"
-                         data-search="{{ strtolower($folio['codigo'] . ' ' . $folio['cuenta'] . ' ' . $folio['tipocuenta']) }}">
-                    {{-- Cabecera del Folio --}}
-                    <header class="lm-folio-header flex flex-wrap items-center justify-between gap-3 bg-azul px-5 py-3.5 text-blanco">
-                        <div class="flex items-center gap-3">
-                            <span class="rounded bg-aqua px-2.5 py-1 font-mono text-xs font-bold text-azul-900">
-                                {{ $folio['codigo'] }}
-                            </span>
-                            <div>
-                                <h2 class="text-base font-semibold leading-snug">
-                                    {{ $folio['cuenta'] }}
-                                </h2>
-                                <p class="text-xs text-azul-100">
-                                    {{ $folio['tipocuenta'] }} · Naturaleza: <strong>{{ $folio['tiposaldo'] }}</strong>
-                                    @if ($folio['es_reguladora'])
-                                        · <span class="underline">Cuenta Reguladora</span>
-                                    @endif
-                                </p>
-                            </div>
+                @php
+                    $esDeudora = $folio['tiposaldo'] === 'Deudor';
+                    $idCuerpo = 'lm-cuerpo-' . $folio['id'];
+                    $numMovs = $folio['movimientos']->count();
+                @endphp
+
+                <article data-lm-folio
+                         data-buscar="{{ \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($folio['codigo'] . ' ' . $folio['cuenta'] . ' ' . $folio['tipocuenta'])) }}"
+                         aria-labelledby="lm-titulo-{{ $folio['id'] }}"
+                         class="overflow-hidden rounded-marca border border-linea bg-blanco print:block">
+                    <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-linea px-5 py-4">
+                        <div class="min-w-0">
+                            <h2 id="lm-titulo-{{ $folio['id'] }}" class="text-lg font-semibold text-azul">
+                                <span class="mr-1.5 font-medium text-tinta-suave tabular-nums">{{ $folio['codigo'] }}</span>
+                                {{ $folio['cuenta'] }}
+                            </h2>
+                            <p class="mt-1 text-[15px] text-tinta-suave">
+                                {{ $folio['tipocuenta'] }} · naturaleza {{ \Illuminate\Support\Str::lower($folio['tiposaldo']) }}
+                                @if ($folio['es_reguladora'])
+                                    · cuenta reguladora
+                                @endif
+                                · {{ $numMovs }} {{ $numMovs === 1 ? 'movimiento' : 'movimientos' }}
+                            </p>
                         </div>
 
                         <div class="flex items-center gap-4">
-                            <div class="text-right tabular-nums">
-                                <span class="block text-[11px] text-azul-100">Saldo al cierre</span>
-                                <span class="text-base font-semibold">
-                                    {{ $folio['saldo_final'] < 0 ? '-$' . number_format(abs($folio['saldo_final']), 2) : '$' . number_format($folio['saldo_final'], 2) }}
-                                </span>
+                            <div class="text-right">
+                                <p class="text-sm text-tinta-suave">Saldo al {{ $corte }}</p>
+                                <p class="text-lg font-semibold tabular-nums {{ $folio['saldo_final'] < 0 ? 'text-peligro' : 'text-azul' }}">
+                                    {{ $dinero($folio['saldo_final']) }}
+                                </p>
                             </div>
 
-                            <button type="button"
-                                    class="lm-toggle-btn cursor-pointer rounded border border-blanco/25 px-2.5 py-1 text-xs text-blanco hover:bg-blanco/10 print:hidden"
-                                    aria-expanded="true">
-                                Ocultar
+                            <button type="button" data-lm-alternar
+                                    aria-expanded="true" aria-controls="{{ $idCuerpo }}"
+                                    class="btn btn-fantasma btn-chico print:hidden">
+                                <span data-lm-texto>Ocultar</span>
+                                <span class="sr-only">movimientos de {{ $folio['cuenta'] }}</span>
                             </button>
                         </div>
                     </header>
 
-                    {{-- Tabla de movimientos del Folio --}}
-                    <div class="lm-folio-body overflow-x-auto">
-                        <table class="w-full border-collapse text-sm tabular-nums">
-                            <thead class="bg-neutro text-left text-xs font-semibold text-azul">
+                    <div id="{{ $idCuerpo }}" data-lm-cuerpo class="overflow-x-auto print:block print:overflow-visible">
+                        <table class="w-full min-w-[52rem] border-collapse text-left text-[15px] tabular-nums">
+                            <caption class="sr-only">Movimientos de {{ $folio['codigo'] }} {{ $folio['cuenta'] }} del {{ $inicio }} al {{ $corte }}</caption>
+                            <thead class="border-b border-linea text-sm text-tinta-suave">
                                 <tr>
-                                    <th class="w-28 px-4 py-2.5">Fecha</th>
-                                    <th class="w-24 px-4 py-2.5">Asiento</th>
-                                    <th class="w-36 px-4 py-2.5">Documento</th>
-                                    <th class="px-4 py-2.5">Concepto / Descripción</th>
-                                    <th class="w-32 px-4 py-2.5 text-right">Debe (Cargo)</th>
-                                    <th class="w-32 px-4 py-2.5 text-right">Haber (Abono)</th>
-                                    <th class="w-36 px-4 py-2.5 text-right">Saldo</th>
+                                    <th scope="col" class="w-28 px-5 py-3 font-medium">Fecha</th>
+                                    <th scope="col" class="w-24 px-5 py-3 font-medium">Partida</th>
+                                    <th scope="col" class="w-36 px-5 py-3 font-medium">Documento</th>
+                                    <th scope="col" class="px-5 py-3 font-medium">Concepto</th>
+                                    <th scope="col" class="w-32 px-5 py-3 text-right font-medium">Debe</th>
+                                    <th scope="col" class="w-32 px-5 py-3 text-right font-medium">Haber</th>
+                                    <th scope="col" class="w-36 px-5 py-3 text-right font-medium">Saldo</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-linea">
-                                {{-- Fila de Saldo Inicial --}}
-                                <tr class="bg-neutro/40 text-xs font-medium text-tinta-suave">
-                                    <td class="px-4 py-2">—</td>
-                                    <td class="px-4 py-2">—</td>
-                                    <td class="px-4 py-2">Apertura</td>
-                                    <td class="px-4 py-2 italic">Saldo inicial al {{ \Illuminate\Support\Carbon::parse($mayor['fecha_inicio'])->format('d/m/Y') }}</td>
-                                    <td class="px-4 py-2 text-right">—</td>
-                                    <td class="px-4 py-2 text-right">—</td>
-                                    <td class="px-4 py-2 text-right font-semibold text-azul">
-                                        {{ $folio['saldo_apertura'] < 0 ? '-$' . number_format(abs($folio['saldo_apertura']), 2) : '$' . number_format($folio['saldo_apertura'], 2) }}
+                                <tr class="bg-neutro/60">
+                                    <th scope="row" colspan="6" class="px-5 py-2.5 text-left text-sm font-semibold text-azul">
+                                        Saldo al inicio del período ({{ $inicio }})
+                                    </th>
+                                    <td class="px-5 py-2.5 text-right font-semibold {{ $tono($folio['saldo_apertura']) ?: 'text-azul' }}">
+                                        {{ $dinero($folio['saldo_apertura']) }}
                                     </td>
                                 </tr>
 
                                 @forelse ($folio['movimientos'] as $mov)
-                                    <tr class="lm-mov-row hover:bg-aqua-100/20">
-                                        <td class="px-4 py-2.5 text-xs text-tinta-suave">{{ $mov['fecha'] }}</td>
-                                        <td class="px-4 py-2.5">
-                                            <span class="rounded bg-azul-100/60 px-2 py-0.5 font-mono text-xs font-medium text-azul">
-                                                #{{ $mov['asiento'] }}
-                                            </span>
+                                    <tr data-lm-movimiento class="print:table-row print:break-inside-avoid">
+                                        <td class="px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $mov['fecha'] }}</td>
+                                        <td class="px-5 py-3 whitespace-nowrap">
+                                            <a href="{{ route($prefijoPartidas . '.partidas.show', $mov['partida_id']) }}"
+                                               class="font-medium text-azul hover:underline print:no-underline">#{{ $mov['asiento'] }}</a>
                                         </td>
-                                        <td class="px-4 py-2.5 text-xs">
-                                            <span class="font-medium text-azul">{{ $mov['numerodocumento'] }}</span>
-                                            <span class="block text-[11px] text-tinta-suave">{{ $mov['tipodocumento'] }}</span>
+                                        <td class="px-5 py-3">
+                                            <span class="block">{{ $mov['numerodocumento'] }}</span>
+                                            <span class="block text-sm text-tinta-suave">{{ $mov['tipodocumento'] }}</span>
                                         </td>
-                                        <td class="px-4 py-2.5 text-azul">{{ $mov['concepto'] }}</td>
-                                        <td class="px-4 py-2.5 text-right {{ $mov['cargo'] > 0 ? 'font-medium text-azul' : 'text-tinta-suave' }}">
-                                            {{ $mov['cargo'] > 0 ? '$' . number_format($mov['cargo'], 2) : '$0.00' }}
-                                        </td>
-                                        <td class="px-4 py-2.5 text-right {{ $mov['abono'] > 0 ? 'font-medium text-azul' : 'text-tinta-suave' }}">
-                                            {{ $mov['abono'] > 0 ? '$' . number_format($mov['abono'], 2) : '$0.00' }}
-                                        </td>
-                                        <td class="px-4 py-2.5 text-right font-semibold {{ $mov['saldo_corrido'] < 0 ? 'text-rose-700' : 'text-azul' }}">
-                                            {{ $mov['saldo_corrido'] < 0 ? '-$' . number_format(abs($mov['saldo_corrido']), 2) : '$' . number_format($mov['saldo_corrido'], 2) }}
-                                        </td>
+                                        <td class="px-5 py-3">{{ $mov['concepto'] }}</td>
+                                        <td class="px-5 py-3 text-right">{{ $mov['cargo'] > 0 ? $dinero($mov['cargo']) : '' }}</td>
+                                        <td class="px-5 py-3 text-right">{{ $mov['abono'] > 0 ? $dinero($mov['abono']) : '' }}</td>
+                                        <td class="px-5 py-3 text-right font-medium {{ $tono($mov['saldo_corrido']) }}">{{ $dinero($mov['saldo_corrido']) }}</td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="px-4 py-4 text-center text-xs text-tinta-suave">
-                                            Sin movimientos registrados en el rango de fechas seleccionado.
+                                        <td colspan="7" class="px-5 py-6 text-center text-tinta-suave">
+                                            Sin movimientos en el período.
                                         </td>
                                     </tr>
                                 @endforelse
                             </tbody>
-                            <tfoot>
-                                <tr class="bg-aqua-100/60 font-semibold text-azul-900">
-                                    <td colspan="4" class="px-4 py-2.5 text-xs uppercase">
-                                        Totales del folio ({{ $folio['movimientos']->count() }} {{ $folio['movimientos']->count() === 1 ? 'movimiento' : 'movimientos' }})
-                                    </td>
-                                    <td class="px-4 py-2.5 text-right">${{ number_format($folio['total_cargos'], 2) }}</td>
-                                    <td class="px-4 py-2.5 text-right">${{ number_format($folio['total_abonos'], 2) }}</td>
-                                    <td class="px-4 py-2.5 text-right">
-                                        {{ $folio['saldo_final'] < 0 ? '-$' . number_format(abs($folio['saldo_final']), 2) : '$' . number_format($folio['saldo_final'], 2) }}
-                                    </td>
+                            <tfoot class="border-t border-linea bg-azul-100/50">
+                                <tr class="font-semibold text-azul">
+                                    <th scope="row" colspan="4" class="px-5 py-3.5 text-left">
+                                        Sumas del período y saldo {{ $folio['saldo_final'] < 0 ? 'contrario a su naturaleza' : ($esDeudora ? 'deudor' : 'acreedor') }}
+                                    </th>
+                                    <td class="px-5 py-3.5 text-right">{{ $dinero($folio['total_cargos']) }}</td>
+                                    <td class="px-5 py-3.5 text-right">{{ $dinero($folio['total_abonos']) }}</td>
+                                    <td class="px-5 py-3.5 text-right {{ $tono($folio['saldo_final']) }}">{{ $dinero($folio['saldo_final']) }}</td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
                 </article>
             @empty
-                <div class="rounded-marca border border-linea bg-blanco p-10 text-center">
-                    <p class="text-base font-medium text-azul">No se encontraron cuentas para los filtros seleccionados.</p>
-                    <p class="mt-1 text-sm text-tinta-suave">Prueba ampliando el rango de fechas o desmarcando "Solo con saldo/mov."</p>
+                <div class="rounded-marca border border-linea bg-blanco px-5 py-12 text-center">
+                    <p class="font-medium text-azul">No hay cuentas para los filtros elegidos.</p>
+                    <p class="mt-1 text-[15px] text-tinta-suave">Amplía el rango de fechas o desmarca «Solo cuentas con saldo o movimientos».</p>
+                    @if ($hayFiltros)
+                        <a href="{{ url()->current() }}" class="btn btn-secundario mt-4">
+                            <x-icono nombre="cerrar" class="size-4" />
+                            Quitar filtro
+                        </a>
+                    @endif
                 </div>
             @endforelse
         </div>
     </div>
+
+    <script src="{{ asset('js/admin/libro-mayor.js') }}" defer></script>
 @endsection
