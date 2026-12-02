@@ -36,8 +36,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    // Búsqueda en pantalla: si coincide la cuenta se muestran todos sus movimientos;
-    // si no, solo los movimientos que coinciden (concepto, documento, fecha o partida)
+    //Busqueda de cuenta si coincide la cuenta con todos sus movimientos
     if (buscador) {
         buscador.addEventListener("input", function () {
             const termino = normalizar(buscador.value);
@@ -49,7 +48,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 let filasVisibles = 0;
 
                 filas.forEach(function (fila) {
-                    const mostrar = coincideCuenta || normalizar(fila.textContent).includes(termino);
+                    const mostrar = coincideCuenta || normalizar(fila.dataset.buscar || fila.textContent).includes(termino);
                     fila.classList.toggle("hidden", !mostrar);
                     if (mostrar) filasVisibles++;
                 });
