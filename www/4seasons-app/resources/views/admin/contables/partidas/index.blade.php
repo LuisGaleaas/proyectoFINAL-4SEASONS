@@ -16,6 +16,10 @@
         $rangoValido = $erroresFiltro->isEmpty();
 
         $hayFiltro = $hayFiltroAsiento || $hayFiltroFechas;
+
+        // El libro diario se abre con el mismo filtro que se ve en pantalla.
+        $rutaDiario = request()->routeIs('admin.*') ? 'admin.partidas.libro-diario' : 'public.partidas.libro-diario';
+        $urlDiario = route($rutaDiario, request()->except('page') + ['imprimir' => 1]);
         $textoFiltro = trim(($hayFiltroAsiento ? 'con el asiento #' . (int) $asiento : '') . ' ' . $textoRango);
     @endphp
 
@@ -31,12 +35,21 @@
                 </p>
             </div>
 
-            @if ($puedeEditar)
-                <a href="{{ route('admin.partidas.create') }}" class="btn btn-primario">
-                    <x-icono nombre="mas" class="size-5" />
-                    Nueva partida
-                </a>
-            @endif
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($partidas->total() > 0)
+                    <a href="{{ $urlDiario }}" target="_blank" rel="noopener" class="btn btn-secundario">
+                        <x-icono nombre="imprimir" class="size-5" />
+                        Libro diario (PDF)
+                    </a>
+                @endif
+
+                @if ($puedeEditar)
+                    <a href="{{ route('admin.partidas.create') }}" class="btn btn-primario">
+                        <x-icono nombre="mas" class="size-5" />
+                        Nueva partida
+                    </a>
+                @endif
+            </div>
         </div>
 
         @if (session('status'))
@@ -107,7 +120,8 @@
 
         @if ($hayFiltro)
             <p role="status" class="mt-4 text-[15px] text-tinta-suave">
-                {{ $partidas->total() }} {{ $partidas->total() === 1 ? 'partida' : 'partidas' }} {{ $textoFiltro }}
+                {{ $partidas->total() }} {{ $partidas->total() === 1 ? 'partida' : 'partidas' }} {{ $textoFiltro }}.
+                El libro diario se genera con este mismo filtro.
             </p>
         @endif
 

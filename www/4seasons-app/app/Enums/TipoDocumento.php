@@ -3,6 +3,7 @@
 namespace App\Enums;
 
 
+//Tipo de documento para el registro contable de partidas
 enum TipoDocumento: string
 {
     case Factura = 'Factura';

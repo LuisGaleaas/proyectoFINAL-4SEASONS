@@ -2,6 +2,7 @@
 
 namespace App\Enums;
 
+//Tipos de roles para los usuarios
 enum UserRole: string
 {
     case ADMIN = 'admin';
