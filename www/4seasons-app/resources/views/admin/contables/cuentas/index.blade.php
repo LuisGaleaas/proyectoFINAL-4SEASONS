@@ -15,7 +15,7 @@
         <div class="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-linea pb-8">
             <div class="min-w-0 max-w-2xl">
                 <h1 class="text-3xl leading-tight font-semibold tracking-[-0.02em] text-azul sm:text-4xl">
-                    Cuentas T
+                    Catalogo de Cuentas
                 </h1>
                 <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
                     Catálogo de cuentas contables de 4Seasons ({{ $totalCatalogo }} {{ $totalCatalogo === 1 ? 'cuenta' : 'cuentas' }}).
@@ -243,7 +243,7 @@
                                 <div class="flex items-center justify-end gap-2">
                                     <a href="{{ $rutaDetalle }}" class="btn btn-secundario btn-chico">
                                         <x-icono nombre="archivo" class="size-4" />
-                                        Ver cuenta T
+                                        Ver cuenta
                                     </a>
 
                                     @if ($puedeEditar)

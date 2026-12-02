@@ -94,7 +94,7 @@
                                         <a href="{{ route('public.cuentas.index') }}"
                                         @if (request()->routeIs('public.cuentas.*', 'admin.cuentas.*')) aria-current="page" @endif
                                         class="block rounded-sm px-3 py-2 text-tinta-suave transition-[color,background-color] duration-200 hover:bg-aqua-100 hover:text-azul aria-[current=page]:font-medium aria-[current=page]:text-azul">
-                                            Cuentas T
+                                            Catalogo de Cuentas
                                         </a>
                                     </li>
                                    <li>
