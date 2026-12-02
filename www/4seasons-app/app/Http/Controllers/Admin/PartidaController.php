@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PartidaRequest;
 use App\Models\Cuenta;
+use App\Models\Empresa;
 use App\Models\Partida;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -24,6 +26,58 @@ class PartidaController extends Controller
 
 
     public function index(Request $request): View|RedirectResponse
+    {
+        //Validación y aplicación de los filtros del registro
+        $filtro = $this->filtrosDelRegistro($request);
+
+        //Obteniendo los datos de la partidas según el filtro en orden descendente
+        $partidas = $filtro['consulta']
+            ->orderByDesc('asiento')->orderByDesc('fecha')
+            ->paginate(self::PARTIDAS_POR_PAGINA)
+            ->withQueryString();
+
+        // Página fuera de rango (por ejemplo, tras eliminar partidas): se redirige a la última
+        if ($partidas->isEmpty() && $partidas->total() > 0) {
+            return redirect()->to($partidas->url($partidas->lastPage()));
+        }
+
+        //Retorno de vista a mostrar y datos a enviar
+        return view('admin.contables.partidas.index', [
+            'partidas' => $partidas,
+            'asiento' => $filtro['asiento'],
+            'fechaInicio' => $filtro['fechaInicio'],
+            'fechaFin' => $filtro['fechaFin'],
+            'hayFiltroAsiento' => $filtro['hayFiltroAsiento'],
+            'hayFiltroFechas' => $filtro['hayFiltroFechas'],
+            'erroresFiltro' => $filtro['errores'],
+        ]);
+    }
+
+    //Vista del libro diario lista para imprimir o guardar como PDF,
+    //con las partidas que deja ver el filtro del registro
+    public function libroDiario(Request $request): View
+    {
+        //Validación y aplicación de los mismos filtros del registro
+        $filtro = $this->filtrosDelRegistro($request);
+
+        //El libro diario va de la fecha más antigua a la más reciente
+        $partidas = $filtro['consulta']
+            ->orderBy('fecha')->orderBy('asiento')
+            ->get();
+
+        //Retorno de vista a mostrar y datos a enviar
+        return view('admin.contables.partidas.libro-diario', [
+            'partidas' => $partidas,
+            'empresa' => Empresa::first(),
+            'totalCargos' => round((float) $partidas->sum(fn ($p) => (float) $p->total_cargo), 2),
+            'totalAbonos' => round((float) $partidas->sum(fn ($p) => (float) $p->total_abono), 2),
+            'textoFiltro' => $this->etiquetaFiltro($filtro),
+        ]);
+    }
+
+    //Metodo que valida y aplica los filtros del registro (asiento y rango de fechas).
+    //Lo usan el listado y el libro diario, para que ambos muestren las mismas partidas
+    private function filtrosDelRegistro(Request $request): array
     {
         //Validación de campos de filtrado de las partidas
         $validador = Validator::make($request->query(), [
@@ -45,30 +99,52 @@ class PartidaController extends Controller
         $fechaFin = is_string($request->query('fecha_fin')) ? trim($request->query('fecha_fin')) : '';
         $filtroValido = ! $validador->fails();
 
-        //Obteniendo los datos de la partidas según el filtro en orden descendente
-        $partidas = Partida::with(['detalles.cuenta', 'usuario'])
+        //Consulta con los filtros aplicados, sin ordenar ni paginar todavía
+        $consulta = Partida::with(['detalles.cuenta', 'usuario'])
             ->when($filtroValido && $asiento !== '', fn ($q) => $q->where('asiento', (int) $asiento))
             ->when($filtroValido && $fechaInicio !== '', fn ($q) => $q->whereDate('fecha', '>=', $fechaInicio))
-            ->when($filtroValido && $fechaFin !== '', fn ($q) => $q->whereDate('fecha', '<=', $fechaFin))
-            ->orderByDesc('asiento')->orderByDesc('fecha')
-            ->paginate(self::PARTIDAS_POR_PAGINA)
-            ->withQueryString();
+            ->when($filtroValido && $fechaFin !== '', fn ($q) => $q->whereDate('fecha', '<=', $fechaFin));
 
-        // Página fuera de rango (por ejemplo, tras eliminar partidas): se redirige a la última
-        if ($partidas->isEmpty() && $partidas->total() > 0) {
-            return redirect()->to($partidas->url($partidas->lastPage()));
-        }
-
-        //Retorno de vista a mostrar y datos a enviar
-        return view('admin.contables.partidas.index', [
-            'partidas' => $partidas,
+        return [
+            'consulta' => $consulta,
             'asiento' => $asiento,
             'fechaInicio' => $fechaInicio,
             'fechaFin' => $fechaFin,
             'hayFiltroAsiento' => $filtroValido && $asiento !== '',
             'hayFiltroFechas' => $filtroValido && ($fechaInicio !== '' || $fechaFin !== ''),
-            'erroresFiltro' => $validador->errors(),
-        ]);
+            'errores' => $validador->errors(),
+        ];
+    }
+
+    //Metodo que describe en una frase el filtro aplicado, para el encabezado del libro
+    private function etiquetaFiltro(array $filtro): string
+    {
+        $partes = [];
+
+        if ($filtro['hayFiltroAsiento']) {
+            $partes[] = 'asiento #' . (int) $filtro['asiento'];
+        }
+
+        if ($filtro['hayFiltroFechas']) {
+            $inicio = $filtro['fechaInicio'];
+            $fin = $filtro['fechaFin'];
+
+            $partes[] = match (true) {
+                $inicio !== '' && $fin !== '' => 'del ' . $this->fecha($inicio) . ' al ' . $this->fecha($fin),
+                $inicio !== '' => 'desde el ' . $this->fecha($inicio),
+                default => 'hasta el ' . $this->fecha($fin),
+            };
+        }
+
+        return $partes === []
+            ? 'Todas las partidas registradas'
+            : 'Filtro aplicado: ' . implode(', ', $partes);
+    }
+
+    //Metodo para mostrar una fecha en formato dd/mm/aaaa
+    private function fecha(string $fecha): string
+    {
+        return Carbon::parse($fecha)->format('d/m/Y');
     }
 
     public function create(): View|RedirectResponse
@@ -120,6 +196,7 @@ class PartidaController extends Controller
         return redirect()->route('admin.partidas.index')->with('status', "Partida #{$partida->asiento} registrada correctamente.");
     }
 
+    //Metodo para mostar las vista de detalle de la partida
     public function show(Partida $partida): View
     {
         $partida->load(['detalles.cuenta', 'usuario']);
@@ -129,6 +206,7 @@ class PartidaController extends Controller
         ]);
     }
 
+    //Metodo para enviar a la vista de editar partidas con los datos de las partida
     public function edit(Partida $partida): View
     {
         $partida->load('detalles');
@@ -138,6 +216,7 @@ class PartidaController extends Controller
             'cuentas' => Cuenta::orderBy('codigo')->get(['id', 'codigo', 'cuenta']),
         ]);
     }
+    
     public function update(PartidaRequest $request, Partida $partida): RedirectResponse
     {
         DB::transaction(function () use ($request, $partida) {
