@@ -11,7 +11,6 @@
         $inicio = $fmt($mayor['fecha_inicio']);
         $corte = $fmt($mayor['fecha_corte']);
 
-        // Montos: negativos con signo (saldo contrario a la naturaleza de la cuenta)
         $dinero = fn (float|int $v): string => ($v < 0 ? '-$' : '$') . number_format(abs($v), 2);
         $tono = fn (float|int $v): string => $v < 0 ? 'text-peligro' : '';
 
@@ -23,7 +22,6 @@
         $cuentaFiltrada = $mayor['cuenta_id'] !== null;
     @endphp
 
-    {{-- Impresión: hoja carta horizontal (@page libro-mayor en resources/css/app.css) y colores exactos --}}
     <div id="libro-mayor" class="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 print:max-w-none print:p-0 print:[page:libro-mayor] print:[-webkit-print-color-adjust:exact] print:[print-color-adjust:exact]">
 
         {{-- Encabezado institucional exclusivo para impresión / PDF --}}
@@ -38,7 +36,7 @@
                 </div>
             </div>
             <div class="text-right text-xs text-azul">
-                <p class="font-semibold">Libro mayor</p>
+                <p class="font-semibold">Libro mayor · Esquema de Cuentas T</p>
                 <p>Período: <strong>{{ $inicio }}</strong> al <strong>{{ $corte }}</strong></p>
                 <p>Moneda: dólares (USD)</p>
             </div>
@@ -51,7 +49,7 @@
                     Libro mayor
                 </h1>
                 <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
-                    {{ $nombreEmpresa }}: movimientos de cada cuenta en orden cronológico, con su saldo corrido, en dólares (USD).
+                    {{ $nombreEmpresa }}: esquema de mayor en formato de Cuentas T (Debe y Haber) en orden cronológico, en dólares (USD).
                 </p>
             </div>
 
@@ -76,8 +74,7 @@
               class="mt-8 rounded-marca-lg border border-linea bg-blanco p-5 sm:p-6 print:hidden">
             <h2 id="titulo-filtro-mayor" class="text-base font-semibold text-azul">Período y cuenta</h2>
             <p class="mt-1 text-sm text-tinta-suave">
-                Por defecto se muestra el mes actual. Cada cuenta abre con su saldo al inicio del período
-                (saldo inicial del catálogo más los movimientos anteriores).
+                Por defecto se muestra el mes actual. El saldo de apertura se ubica del lado de la naturaleza de cada cuenta (Debe si es deudora, Haber si es acreedora).
             </p>
 
             <div class="mt-4 flex flex-wrap items-end gap-3">
@@ -138,7 +135,7 @@
         @if ($mayor['total_movimientos'] === 0)
             <div role="alert" class="aviso mt-4 bg-aviso-100 text-aviso print:hidden">
                 <x-icono nombre="alerta" class="mt-0.5 size-5" />
-                <p>No hay movimientos en este rango. El mayor solo muestra los saldos de apertura de cada cuenta.</p>
+                <p>No hay movimientos en este rango. Las Cuentas T solo muestran los saldos de apertura.</p>
             </div>
         @endif
 
@@ -197,114 +194,224 @@
             </p>
         @endif
 
-        {{-- Folios del mayor, uno por cuenta --}}
-        <div id="lm-folios" class="mt-6 space-y-6">
+        {{-- Esquemas de mayor en formato de Cuentas T --}}
+        <div id="lm-folios" class="mt-8 grid grid-cols-1 gap-8 {{ $cuentaFiltrada ? '' : 'xl:grid-cols-2' }} print:grid-cols-1 print:gap-6">
             @forelse ($mayor['folios'] as $folio)
                 @php
                     $esDeudora = $folio['tiposaldo'] === 'Deudor';
                     $idCuerpo = 'lm-cuerpo-' . $folio['id'];
                     $numMovs = $folio['movimientos']->count();
+
+                    // Separar movimientos por lado de la T (Cargos a la izquierda, Abonos a la derecha)
+                    $cargos = $folio['movimientos']->filter(fn ($m) => $m['cargo'] > 0)->values();
+                    $abonos = $folio['movimientos']->filter(fn ($m) => $m['abono'] > 0)->values();
+
+                    // Apertura según naturaleza de la cuenta
+                    $aperturaDebe = $esDeudora ? (float) $folio['saldo_apertura'] : 0.0;
+                    $aperturaHaber = !$esDeudora ? (float) $folio['saldo_apertura'] : 0.0;
+
+                    // Movimiento acumulado incluyendo apertura
+                    $movDebeTotal = round($aperturaDebe + $folio['total_cargos'], 2);
+                    $movHaberTotal = round($aperturaHaber + $folio['total_abonos'], 2);
+
+                    // Saldo final se coloca debajo de la columna mayor (como en contabilidad clásica)
+                    $saldoDeudorFinal = $movDebeTotal >= $movHaberTotal ? round($movDebeTotal - $movHaberTotal, 2) : 0.0;
+                    $saldoAcreedorFinal = $movHaberTotal > $movDebeTotal ? round($movHaberTotal - $movDebeTotal, 2) : 0.0;
                 @endphp
 
                 <article data-lm-folio
                          data-buscar="{{ \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($folio['codigo'] . ' ' . $folio['cuenta'] . ' ' . $folio['tipocuenta'])) }}"
                          aria-labelledby="lm-titulo-{{ $folio['id'] }}"
-                         class="overflow-hidden rounded-marca border border-linea bg-blanco print:block">
-                    <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-linea px-5 py-4">
+                         class="flex flex-col overflow-hidden rounded-marca border border-linea bg-blanco shadow-2xs transition hover:border-aqua print:block print:break-inside-avoid print:shadow-none">
+
+                    {{-- Barra superior de la Cuenta T (trazo horizontal superior de la T) --}}
+                    <header class="flex flex-wrap items-center justify-between gap-3 border-b-[3px] border-azul bg-neutro/50 px-5 py-3.5">
                         <div class="min-w-0">
-                            <h2 id="lm-titulo-{{ $folio['id'] }}" class="text-lg font-semibold text-azul">
-                                <span class="mr-1.5 font-medium text-tinta-suave tabular-nums">{{ $folio['codigo'] }}</span>
-                                {{ $folio['cuenta'] }}
-                            </h2>
-                            <p class="mt-1 text-[15px] text-tinta-suave">
-                                {{ $folio['tipocuenta'] }} · naturaleza {{ \Illuminate\Support\Str::lower($folio['tiposaldo']) }}
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="rounded bg-azul px-2 py-0.5 font-mono text-xs font-semibold text-blanco tabular-nums">
+                                    {{ $folio['codigo'] }}
+                                </span>
+                                <h2 id="lm-titulo-{{ $folio['id'] }}" class="text-base font-bold text-azul sm:text-lg">
+                                    {{ $folio['cuenta'] }}
+                                </h2>
+                            </div>
+                            <p class="mt-1 text-xs text-tinta-suave">
+                                {{ $folio['tipocuenta'] }} · Naturaleza {{ \Illuminate\Support\Str::lower($folio['tiposaldo']) }}
                                 @if ($folio['es_reguladora'])
-                                    · cuenta reguladora
+                                    · <span class="font-medium text-azul">Cuenta reguladora</span>
                                 @endif
-                                · {{ $numMovs }} {{ $numMovs === 1 ? 'movimiento' : 'movimientos' }}
+                                · {{ $numMovs }} {{ $numMovs === 1 ? 'asiento' : 'asientos' }}
                             </p>
                         </div>
 
-                        <div class="flex items-center gap-4">
-                            <div class="text-right">
-                                <p class="text-sm text-tinta-suave">Saldo al {{ $corte }}</p>
-                                <p class="text-lg font-semibold tabular-nums {{ $folio['saldo_final'] < 0 ? 'text-peligro' : 'text-azul' }}">
+                        <div class="flex items-center gap-3">
+                            <div class="text-right tabular-nums">
+                                <span class="block text-[11px] font-medium text-tinta-suave">Saldo al {{ $corte }}</span>
+                                <span class="text-base font-bold {{ $folio['saldo_final'] < 0 ? 'text-peligro' : 'text-azul' }}">
                                     {{ $dinero($folio['saldo_final']) }}
-                                </p>
+                                </span>
                             </div>
 
                             <button type="button" data-lm-alternar
                                     aria-expanded="true" aria-controls="{{ $idCuerpo }}"
                                     class="btn btn-fantasma btn-chico print:hidden">
                                 <span data-lm-texto>Ocultar</span>
-                                <span class="sr-only">movimientos de {{ $folio['cuenta'] }}</span>
+                                <span class="sr-only">cuenta T de {{ $folio['cuenta'] }}</span>
                             </button>
                         </div>
                     </header>
 
-                    <div id="{{ $idCuerpo }}" data-lm-cuerpo class="overflow-x-auto print:block print:overflow-visible">
-                        <table class="w-full min-w-[52rem] border-collapse text-left text-[15px] tabular-nums">
-                            <caption class="sr-only">Movimientos de {{ $folio['codigo'] }} {{ $folio['cuenta'] }} del {{ $inicio }} al {{ $corte }}</caption>
-                            <thead class="border-b border-linea text-sm text-tinta-suave">
-                                <tr>
-                                    <th scope="col" class="w-28 px-5 py-3 font-medium">Fecha</th>
-                                    <th scope="col" class="w-24 px-5 py-3 font-medium">Partida</th>
-                                    <th scope="col" class="w-36 px-5 py-3 font-medium">Documento</th>
-                                    <th scope="col" class="px-5 py-3 font-medium">Concepto</th>
-                                    <th scope="col" class="w-32 px-5 py-3 text-right font-medium">Debe</th>
-                                    <th scope="col" class="w-32 px-5 py-3 text-right font-medium">Haber</th>
-                                    <th scope="col" class="w-36 px-5 py-3 text-right font-medium">Saldo</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-linea">
-                                <tr class="bg-neutro/60">
-                                    <th scope="row" colspan="6" class="px-5 py-2.5 text-left text-sm font-semibold text-azul">
-                                        Saldo al inicio del período ({{ $inicio }})
-                                    </th>
-                                    <td class="px-5 py-2.5 text-right font-semibold {{ $tono($folio['saldo_apertura']) ?: 'text-azul' }}">
-                                        {{ $dinero($folio['saldo_apertura']) }}
-                                    </td>
-                                </tr>
+                    {{-- Cuerpo de la Cuenta T: Dos columnas divididas por el trazo vertical central --}}
+                    <div id="{{ $idCuerpo }}" data-lm-cuerpo class="flex flex-1 flex-col print:block">
 
-                                @forelse ($folio['movimientos'] as $mov)
-                                    <tr data-lm-movimiento class="print:table-row print:break-inside-avoid">
-                                        <td class="px-5 py-3 whitespace-nowrap text-tinta-suave">{{ $mov['fecha'] }}</td>
-                                        <td class="px-5 py-3 whitespace-nowrap">
-                                            <a href="{{ route($prefijoPartidas . '.partidas.show', $mov['partida_id']) }}"
-                                               class="font-medium text-azul hover:underline print:no-underline">#{{ $mov['asiento'] }}</a>
-                                        </td>
-                                        <td class="px-5 py-3">
-                                            <span class="block">{{ $mov['numerodocumento'] }}</span>
-                                            <span class="block text-sm text-tinta-suave">{{ $mov['tipodocumento'] }}</span>
-                                        </td>
-                                        <td class="px-5 py-3">{{ $mov['concepto'] }}</td>
-                                        <td class="px-5 py-3 text-right">{{ $mov['cargo'] > 0 ? $dinero($mov['cargo']) : '' }}</td>
-                                        <td class="px-5 py-3 text-right">{{ $mov['abono'] > 0 ? $dinero($mov['abono']) : '' }}</td>
-                                        <td class="px-5 py-3 text-right font-medium {{ $tono($mov['saldo_corrido']) }}">{{ $dinero($mov['saldo_corrido']) }}</td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7" class="px-5 py-6 text-center text-tinta-suave">
-                                            Sin movimientos en el período.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                            <tfoot class="border-t border-linea bg-azul-100/50">
-                                <tr class="font-semibold text-azul">
-                                    <th scope="row" colspan="4" class="px-5 py-3.5 text-left">
-                                        Sumas del período y saldo {{ $folio['saldo_final'] < 0 ? 'contrario a su naturaleza' : ($esDeudora ? 'deudor' : 'acreedor') }}
-                                    </th>
-                                    <td class="px-5 py-3.5 text-right">{{ $dinero($folio['total_cargos']) }}</td>
-                                    <td class="px-5 py-3.5 text-right">{{ $dinero($folio['total_abonos']) }}</td>
-                                    <td class="px-5 py-3.5 text-right {{ $tono($folio['saldo_final']) }}">{{ $dinero($folio['saldo_final']) }}</td>
-                                </tr>
-                            </tfoot>
-                        </table>
+                        {{-- Cabeceras DEBE | HABER --}}
+                        <div class="grid grid-cols-1 border-b border-linea bg-blanco text-xs font-bold tracking-wider text-azul uppercase md:grid-cols-2">
+                            <div class="flex items-center justify-between border-b border-linea px-4 py-2 md:border-r-2 md:border-b-0 md:border-azul">
+                                <span>DEBE (Cargos)</span>
+                                <span class="text-[11px] font-normal text-tinta-suave normal-case">Partida / Fecha · Monto</span>
+                            </div>
+                            <div class="flex items-center justify-between px-4 py-2">
+                                <span>HABER (Abonos)</span>
+                                <span class="text-[11px] font-normal text-tinta-suave normal-case">Partida / Fecha · Monto</span>
+                            </div>
+                        </div>
+
+                        {{-- Filas enfrentadas de la T (Izquierda = Debe, Derecha = Haber) --}}
+                        <div class="grid flex-1 grid-cols-1 divide-y divide-linea md:grid-cols-2 md:divide-y-0">
+
+                            {{-- LADO IZQUIERDO: DEBE (CARGOS) --}}
+                            <div class="flex flex-col justify-between md:border-r-2 md:border-azul">
+                                <div class="divide-y divide-linea/70">
+                                    {{-- Saldo inicial si la cuenta es Deudora --}}
+                                    @if ($esDeudora && abs($aperturaDebe) >= 0.01)
+                                        <div class="flex items-start justify-between gap-2 bg-neutro/60 px-4 py-2 text-xs">
+                                            <div>
+                                                <span class="font-semibold text-azul">Saldo inicial</span>
+                                                <span class="block text-[11px] text-tinta-suave">Al {{ $inicio }}</span>
+                                            </div>
+                                            <span class="font-semibold tabular-nums {{ $tono($aperturaDebe) ?: 'text-azul' }}">
+                                                {{ $dinero($aperturaDebe) }}
+                                            </span>
+                                        </div>
+                                    @endif
+
+                                    @forelse ($cargos as $mov)
+                                        <div data-lm-movimiento class="group flex items-start justify-between gap-2 px-4 py-2.5 text-sm transition hover:bg-aqua-100/20">
+                                            <div class="min-w-0 pr-2">
+                                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                                    <a href="{{ route($prefijoPartidas . '.partidas.show', $mov['partida_id']) }}"
+                                                       class="rounded bg-azul-100/70 px-1.5 py-0.5 font-mono font-semibold text-azul hover:bg-aqua hover:text-azul-900 print:no-underline">
+                                                        #{{ $mov['asiento'] }}
+                                                    </a>
+                                                    <span class="text-tinta-suave tabular-nums">{{ $mov['fecha'] }}</span>
+                                                    <span class="text-[11px] text-tinta-suave">· {{ $mov['numerodocumento'] }}</span>
+                                                </div>
+                                                <p class="mt-0.5 line-clamp-2 text-xs leading-snug text-tinta-suave group-hover:text-azul" title="{{ $mov['concepto'] }}">
+                                                    {{ $mov['concepto'] }}
+                                                </p>
+                                            </div>
+                                            <span class="shrink-0 font-medium text-azul tabular-nums">
+                                                {{ $dinero($mov['cargo']) }}
+                                            </span>
+                                        </div>
+                                    @empty
+                                        @if (!($esDeudora && abs($aperturaDebe) >= 0.01))
+                                            <div class="px-4 py-6 text-center text-xs text-tinta-suave/80">
+                                                Sin cargos en el período
+                                            </div>
+                                        @endif
+                                    @endforelse
+                                </div>
+
+                                {{-- Suma de Movimiento Deudor --}}
+                                <div class="mt-auto border-t border-linea bg-neutro/40 px-4 py-2">
+                                    <div class="flex items-center justify-between text-xs tabular-nums">
+                                        <span class="font-medium text-tinta-suave">Movimiento deudor:</span>
+                                        <span class="font-semibold text-azul">{{ $dinero($movDebeTotal) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- LADO DERECHO: HABER (ABONOS) --}}
+                            <div class="flex flex-col justify-between">
+                                <div class="divide-y divide-linea/70">
+                                    {{-- Saldo inicial si la cuenta es Acreedora --}}
+                                    @if (!$esDeudora && abs($aperturaHaber) >= 0.01)
+                                        <div class="flex items-start justify-between gap-2 bg-neutro/60 px-4 py-2 text-xs">
+                                            <div>
+                                                <span class="font-semibold text-azul">Saldo inicial</span>
+                                                <span class="block text-[11px] text-tinta-suave">Al {{ $inicio }}</span>
+                                            </div>
+                                            <span class="font-semibold tabular-nums {{ $tono($aperturaHaber) ?: 'text-azul' }}">
+                                                {{ $dinero($aperturaHaber) }}
+                                            </span>
+                                        </div>
+                                    @endif
+
+                                    @forelse ($abonos as $mov)
+                                        <div data-lm-movimiento class="group flex items-start justify-between gap-2 px-4 py-2.5 text-sm transition hover:bg-aqua-100/20">
+                                            <div class="min-w-0 pr-2">
+                                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                                    <a href="{{ route($prefijoPartidas . '.partidas.show', $mov['partida_id']) }}"
+                                                       class="rounded bg-azul-100/70 px-1.5 py-0.5 font-mono font-semibold text-azul hover:bg-aqua hover:text-azul-900 print:no-underline">
+                                                        #{{ $mov['asiento'] }}
+                                                    </a>
+                                                    <span class="text-tinta-suave tabular-nums">{{ $mov['fecha'] }}</span>
+                                                    <span class="text-[11px] text-tinta-suave">· {{ $mov['numerodocumento'] }}</span>
+                                                </div>
+                                                <p class="mt-0.5 line-clamp-2 text-xs leading-snug text-tinta-suave group-hover:text-azul" title="{{ $mov['concepto'] }}">
+                                                    {{ $mov['concepto'] }}
+                                                </p>
+                                            </div>
+                                            <span class="shrink-0 font-medium text-azul tabular-nums">
+                                                {{ $dinero($mov['abono']) }}
+                                            </span>
+                                        </div>
+                                    @empty
+                                        @if (!(!$esDeudora && abs($aperturaHaber) >= 0.01))
+                                            <div class="px-4 py-6 text-center text-xs text-tinta-suave/80">
+                                                Sin abonos en el período
+                                            </div>
+                                        @endif
+                                    @endforelse
+                                </div>
+
+                                {{-- Suma de Movimiento Acreedor --}}
+                                <div class="mt-auto border-t border-linea bg-neutro/40 px-4 py-2">
+                                    <div class="flex items-center justify-between text-xs tabular-nums">
+                                        <span class="font-medium text-tinta-suave">Movimiento acreedor:</span>
+                                        <span class="font-semibold text-azul">{{ $dinero($movHaberTotal) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Pie de la Cuenta T: Doble línea contable y Saldo Final en el lado correspondiente --}}
+                        <footer class="grid grid-cols-1 border-t-2 border-azul bg-aqua-100/50 text-xs font-bold text-azul tabular-nums md:grid-cols-2">
+                            <div class="flex items-center justify-between border-b border-linea px-4 py-2.5 md:border-r-2 md:border-b-0 md:border-azul">
+                                @if ($saldoDeudorFinal > 0 || ($saldoAcreedorFinal == 0 && $esDeudora))
+                                    <span>SALDO DEUDOR</span>
+                                    <span class="border-b-4 border-double border-azul text-sm">{{ $dinero($saldoDeudorFinal) }}</span>
+                                @else
+                                    <span class="font-normal text-tinta-suave">—</span>
+                                    <span></span>
+                                @endif
+                            </div>
+
+                            <div class="flex items-center justify-between px-4 py-2.5">
+                                @if ($saldoAcreedorFinal > 0 || ($saldoDeudorFinal == 0 && !$esDeudora))
+                                    <span>SALDO ACREEDOR</span>
+                                    <span class="border-b-4 border-double border-azul text-sm">{{ $dinero($saldoAcreedorFinal) }}</span>
+                                @else
+                                    <span class="font-normal text-tinta-suave">—</span>
+                                    <span></span>
+                                @endif
+                            </div>
+                        </footer>
                     </div>
                 </article>
             @empty
-                <div class="rounded-marca border border-linea bg-blanco px-5 py-12 text-center">
+                <div class="col-span-full rounded-marca border border-linea bg-blanco px-5 py-12 text-center">
                     <p class="font-medium text-azul">No hay cuentas para los filtros elegidos.</p>
                     <p class="mt-1 text-[15px] text-tinta-suave">Amplía el rango de fechas o desmarca «Solo cuentas con saldo o movimientos».</p>
                     @if ($hayFiltros)
