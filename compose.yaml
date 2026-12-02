@@ -6,7 +6,7 @@ services:
       args:
         HOST_UID: ${HOST_UID:-1000}
         HOST_GID: ${HOST_GID:-1000}
-    container_name: servidor_laravelSIC
+    container_name: servidor_laravel_4seasons
     ports:
       - "127.0.0.1:8084:80"
       - "127.0.0.1:5173:5173"
@@ -20,7 +20,7 @@ services:
 
   db:
     image: postgres:17
-    container_name: servidor_postgresSIC
+    container_name: servidor_postgres_4seasons
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: root123
@@ -39,7 +39,7 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: servidor_pgadminSIC
+    container_name: servidor_pgadmin_4seasons
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@example.com
       PGADMIN_DEFAULT_PASSWORD: admin123
@@ -58,3 +58,4 @@ volumes:
   postgres_data:
   pgadmin_data:
   vendor_4seasons:
+

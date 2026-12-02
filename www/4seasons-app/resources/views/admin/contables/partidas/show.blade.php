@@ -115,6 +115,57 @@
             </dl>
         </section>
 
+        <section aria-labelledby="titulo-movimientos" class="mt-10 border-t border-linea pt-10">
+            <div class="max-w-2xl">
+                <h2 id="titulo-movimientos" class="text-xl font-semibold text-azul">Movimientos</h2>
+                <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
+                    {{ $detalles->count() }} {{ $detalles->count() === 1 ? 'movimiento' : 'movimientos' }} en esta partida.
+                </p>
+            </div>
+
+            <div class="mt-6 overflow-x-auto rounded-marca-lg border border-linea bg-blanco">
+                <table class="w-full min-w-[40rem] border-collapse text-left text-[15px]">
+                    <thead class="border-b border-linea text-sm text-tinta-suave">
+                        <tr>
+                            <th scope="col" class="w-28 px-5 py-3 font-medium">Código</th>
+                            <th scope="col" class="px-5 py-3 font-medium">Cuenta</th>
+                            <th scope="col" class="w-40 px-5 py-3 text-right font-medium">Cargo</th>
+                            <th scope="col" class="w-40 px-5 py-3 text-right font-medium">Abono</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-linea">
+                        @forelse ($detalles as $detalle)
+                            <tr>
+                                <td class="px-5 py-3 tabular-nums text-tinta-suave">{{ $detalle->cuenta?->codigo }}</td>
+                                <td class="px-5 py-3 {{ (float) $detalle->cargo > 0 ? '' : 'pl-10' }}">{{ $detalle->cuenta?->cuenta ?? 'Cuenta eliminada' }}</td>
+                                <td class="px-5 py-3 text-right tabular-nums">
+                                    {{ (float) $detalle->cargo > 0 ? '$' . number_format((float) $detalle->cargo, 2) : '' }}
+                                </td>
+                                <td class="px-5 py-3 text-right tabular-nums">
+                                    {{ (float) $detalle->abono > 0 ? '$' . number_format((float) $detalle->abono, 2) : '' }}
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-5 py-8 text-center text-tinta-suave">
+                                    Esta partida no tiene movimientos registrados.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                    <tfoot class="border-t border-linea bg-neutro/60">
+                        <tr>
+                            <th scope="row" colspan="2" class="px-5 py-3 text-right font-medium text-tinta-suave">
+                                
+                            </th>
+                            <td class="px-5 py-3 text-right font-semibold text-azul tabular-nums">${{ number_format($partida->total_cargo, 2) }}</td>
+                            <td class="px-5 py-3 text-right font-semibold text-azul tabular-nums">${{ number_format($partida->total_abono, 2) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+
         <section aria-labelledby="titulo-documento" class="mt-10 border-t border-linea pt-10">
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <div class="min-w-0 max-w-2xl">
@@ -180,55 +231,6 @@
         </section>
 
 
-        <section aria-labelledby="titulo-movimientos" class="mt-10 border-t border-linea pt-10">
-            <div class="max-w-2xl">
-                <h2 id="titulo-movimientos" class="text-xl font-semibold text-azul">Movimientos</h2>
-                <p class="mt-2 text-[15px] leading-relaxed text-tinta-suave">
-                    {{ $detalles->count() }} {{ $detalles->count() === 1 ? 'movimiento' : 'movimientos' }} en esta partida.
-                </p>
-            </div>
-
-            <div class="mt-6 overflow-x-auto rounded-marca-lg border border-linea bg-blanco">
-                <table class="w-full min-w-[40rem] border-collapse text-left text-[15px]">
-                    <thead class="border-b border-linea text-sm text-tinta-suave">
-                        <tr>
-                            <th scope="col" class="w-28 px-5 py-3 font-medium">Código</th>
-                            <th scope="col" class="px-5 py-3 font-medium">Cuenta</th>
-                            <th scope="col" class="w-40 px-5 py-3 text-right font-medium">Cargo</th>
-                            <th scope="col" class="w-40 px-5 py-3 text-right font-medium">Abono</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-linea">
-                        @forelse ($detalles as $detalle)
-                            <tr>
-                                <td class="px-5 py-3 tabular-nums text-tinta-suave">{{ $detalle->cuenta?->codigo }}</td>
-                                <td class="px-5 py-3 {{ (float) $detalle->cargo > 0 ? '' : 'pl-10' }}">{{ $detalle->cuenta?->cuenta ?? 'Cuenta eliminada' }}</td>
-                                <td class="px-5 py-3 text-right tabular-nums">
-                                    {{ (float) $detalle->cargo > 0 ? '$' . number_format((float) $detalle->cargo, 2) : '' }}
-                                </td>
-                                <td class="px-5 py-3 text-right tabular-nums">
-                                    {{ (float) $detalle->abono > 0 ? '$' . number_format((float) $detalle->abono, 2) : '' }}
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" class="px-5 py-8 text-center text-tinta-suave">
-                                    Esta partida no tiene movimientos registrados.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                    <tfoot class="border-t border-linea bg-neutro/60">
-                        <tr>
-                            <th scope="row" colspan="2" class="px-5 py-3 text-right font-medium text-tinta-suave">
-                                
-                            </th>
-                            <td class="px-5 py-3 text-right font-semibold text-azul tabular-nums">${{ number_format($partida->total_cargo, 2) }}</td>
-                            <td class="px-5 py-3 text-right font-semibold text-azul tabular-nums">${{ number_format($partida->total_abono, 2) }}</td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </section>
+        
     </div>
 @endsection
