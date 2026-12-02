@@ -15,6 +15,13 @@ class EvidenciaDocumentalController extends Controller
     {
         $rutaArchivo = $request->file('archivo')->store('evidencias', 'public');
 
+        if (! $rutaArchivo) {
+            return redirect()
+                ->route('admin.alternativas.edit', $alternativa)
+                ->withErrors(['archivo' => 'No se pudo guardar el archivo en el servidor. Verifica los permisos de escritura en storage/app/public/evidencias.'])
+                ->withInput();
+        }
+
         $alternativa->evidencias()->create([
             'tipo' => $request->validated('tipo'),
             'descripcion' => $request->validated('descripcion'),

@@ -73,7 +73,7 @@ class EvidenciaDocumental extends Model
                     return null;
                 }
 
-                return $this->cachedArchivoUrl ??= Storage::disk('public')->url($this->archivo);
+                return $this->cachedArchivoUrl ??= asset('storage/' . ltrim($this->archivo, '/'));
             }
         );
     }
