@@ -37,7 +37,7 @@
 
             <div class="flex flex-wrap items-center gap-2">
                 @if ($partidas->total() > 0)
-                    <a href="{{ $urlDiario }}" target="_blank" rel="noopener" class="btn btn-secundario">
+                    <a href="{{ $urlDiario }}" class="btn btn-secundario">
                         <x-icono nombre="imprimir" class="size-5" />
                         Libro diario (PDF)
                     </a>

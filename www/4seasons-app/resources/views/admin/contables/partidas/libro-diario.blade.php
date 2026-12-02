@@ -7,7 +7,8 @@
         $nombreEmpresa = $empresa->nombre ?? '4Seasons';
         $dinero = fn ($v) => (float) $v > 0 ? '$' . number_format((float) $v, 2) : '';
         $cuadra = round($totalCargos - $totalAbonos, 2) == 0.00;
-        $volver = request()->routeIs('admin.*') ? route('admin.partidas.index', request()->except('page')) : route('public.partidas.index', request()->except('page'));
+        $filtros = request()->except(['page', 'imprimir']);
+        $volver = request()->routeIs('admin.*') ? route('admin.partidas.index', $filtros) : route('public.partidas.index', $filtros);
     @endphp
 
     <div id="libro-diario" class="mx-auto max-w-5xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 print:max-w-none print:p-0 print:[page:libro-diario] print:[-webkit-print-color-adjust:exact] print:[print-color-adjust:exact]">

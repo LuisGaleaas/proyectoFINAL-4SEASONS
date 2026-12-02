@@ -61,9 +61,7 @@ class PartidaController extends Controller
         $filtro = $this->filtrosDelRegistro($request);
 
         //El libro diario va de la fecha más antigua a la más reciente
-        $partidas = $filtro['consulta']
-            ->orderBy('fecha')->orderBy('asiento')
-            ->get();
+        $partidas = $filtro['consulta']->orderBy('fecha')->orderBy('asiento')->get();
 
         //Retorno de vista a mostrar y datos a enviar
         return view('admin.contables.partidas.libro-diario', [
