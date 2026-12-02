@@ -1,5 +1,5 @@
-# Proyecto Integrador 4Seasons (Laravel)
-# 4Seasons - Sistema de Gestión
+
+# 4Seasons - Sistema de Gestión (Laravel)
 
 ## 1. Descripción del proyecto
 Sistema integrador financiero y contable de **4Seasons (Sucursal Usulután)**, desarrollado en Laravel 12 con PostgreSQL. Incluye el módulo de **Contabilidad** (partidas, cuentas T y estados financieros) y el de **Ingeniería Económica** (alternativas de inversión, tablero de evaluación, reemplazo y vida económica).
