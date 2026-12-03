@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\EstadoFinancieroController;
 use App\Http\Controllers\Admin\EvidenciaDocumentalController;
 use App\Http\Controllers\Admin\PartidaController;
 use App\Http\Controllers\Admin\LibroMayorController;
+use App\Http\Controllers\Admin\UsuarioController;
 use App\Http\Controllers\EvaluacionController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,9 +18,13 @@ use Illuminate\Support\Facades\Route;
 //inicio
 Route::get('/', [EvaluacionController::class, 'inicio'])->name('inicio');
 
-//economista y usuario sin loguear
-Route::get('/dashboard', [EvaluacionController::class, 'dashboard'])->name('dashboard');
-Route::get('/reemplazo', [EvaluacionController::class, 'reemplazo'])->name('reemplazo');
+//evaluación económica (solo admin y economista autenticados)
+Route::middleware(['auth', 'prevent-back-history', 'role:' . UserRole::ADMIN->value . ',' . UserRole::ECONOMISTA->value])->group(function () {
+    Route::get('/dashboard', [EvaluacionController::class, 'dashboard'])->name('dashboard');
+    Route::get('/reemplazo', [EvaluacionController::class, 'reemplazo'])->name('reemplazo');
+});
+
+
 
 
 //contable (solo admin y contable)
@@ -50,6 +55,12 @@ Route::middleware(['auth', 'prevent-back-history'])->prefix('admin')->name('admi
     //solo admin entra al panel general /admin (contable y economista reciben 403 si pegan /admin)
     Route::middleware('role:' . UserRole::ADMIN->value)->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('index');
+        Route::get('/usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
+        Route::get('/usuarios/create', [UsuarioController::class, 'create'])->name('usuarios.create');
+        Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
+        Route::get('/usuarios/{usuario}/edit', [UsuarioController::class, 'edit'])->name('usuarios.edit');
+        Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update'])->name('usuarios.update');
+        Route::delete('/usuarios/{usuario}', [UsuarioController::class, 'destroy'])->name('usuarios.destroy');
     });
 
     //economista y admin
@@ -58,7 +69,7 @@ Route::middleware(['auth', 'prevent-back-history'])->prefix('admin')->name('admi
         Route::post('/empresas', [EmpresaController::class, 'store'])->name('empresas.store');
         Route::get('/empresas/{empresa}/edit', [EmpresaController::class, 'edit'])->name('empresas.edit');
         Route::put('/empresas/{empresa}', [EmpresaController::class, 'update'])->name('empresas.update');
-
+        Route::get('/alternativas', [AlternativaInversionController::class, 'index'])->name('alternativas.index');
         Route::get('/alternativas/create', [AlternativaInversionController::class, 'create'])->name('alternativas.create');
         Route::post('/alternativas', [AlternativaInversionController::class, 'store'])->name('alternativas.store');
         Route::get('/alternativas/{alternativa}/edit', [AlternativaInversionController::class, 'edit'])->name('alternativas.edit');

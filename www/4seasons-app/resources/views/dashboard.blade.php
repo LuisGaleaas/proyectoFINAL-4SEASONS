@@ -26,12 +26,12 @@
                 <a href="{{ route('reemplazo') }}" class="btn btn-secundario">
                     Reemplazo y vida económica
                 </a>
-                @auth
+                @if (auth()->check() && auth()->user()->role === \App\Enums\UserRole::ADMIN)
                     <a href="{{ url('/admin') }}" class="btn btn-secundario">
                         Panel admin
                         <x-icono nombre="flecha-der" class="size-4" />
                     </a>
-                @endauth
+                @endif
             </div>
         </div>
 
@@ -1027,12 +1027,12 @@
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-linea bg-neutro/60 px-6 py-4">
-                            @auth
-                                <a href="{{ url('/admin/alternativas/' . $alt->id . '/edit') }}" class="btn btn-secundario btn-chico">
+                            @if (auth()->check() && auth()->user()->role->puedeVerEvaluacion())
+                                <a href="{{ route('admin.alternativas.edit', $alt) }}" class="btn btn-secundario btn-chico">
                                     <x-icono nombre="lapiz" class="size-4" />
-                                    Editar información en Admin
+                                    Editar alternativa
                                 </a>
-                            @endauth
+                            @endif
                             <button
                                 type="button"
                                 data-modal-close="modalDetalle-{{ $alt->id }}"

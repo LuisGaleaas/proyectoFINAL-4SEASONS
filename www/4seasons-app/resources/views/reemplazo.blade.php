@@ -42,12 +42,12 @@
                     <x-icono nombre="flecha-izq" class="size-4" />
                     Tablero de evaluación
                 </a>
-                @auth
+                @if (auth()->check() && auth()->user()->role === \App\Enums\UserRole::ADMIN)
                     <a href="{{ url('/admin') }}" class="btn btn-secundario">
                         Panel admin
                         <x-icono nombre="flecha-der" class="size-4" />
                     </a>
-                @endauth
+                @endif
             </div>
         </div>
 

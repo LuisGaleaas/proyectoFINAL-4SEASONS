@@ -130,10 +130,22 @@
                    class="inline-flex min-h-12 items-center justify-center rounded-marca-sm bg-aqua px-6 text-base font-medium text-azul-900 transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:bg-aqua-600 focus-visible:outline-aqua active:translate-y-px">
                     Ir al tablero de evaluación
                 </a>
-                <a href="{{ url('/admin') }}"
-                   class="rounded-sm py-1 font-medium underline decoration-blanco/40 decoration-1 underline-offset-[0.2em] transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:decoration-blanco focus-visible:outline-aqua">
-                    Gestionar datos en admin
-                </a>
+                @if (auth()->check() && auth()->user()->role === \App\Enums\UserRole::ECONOMISTA)
+                    <a href="{{ route('admin.alternativas.index') }}"
+                       class="rounded-sm py-1 font-medium underline decoration-blanco/40 decoration-1 underline-offset-[0.2em] transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:decoration-blanco focus-visible:outline-aqua">
+                        Gestionar alternativas
+                    </a>
+                @elseif (auth()->check() && auth()->user()->role === \App\Enums\UserRole::CONTADOR)
+                    <a href="{{ route('admin.partidas.index') }}"
+                       class="rounded-sm py-1 font-medium underline decoration-blanco/40 decoration-1 underline-offset-[0.2em] transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:decoration-blanco focus-visible:outline-aqua">
+                        Gestionar contabilidad
+                    </a>
+                @else
+                    <a href="{{ url('/admin') }}"
+                       class="rounded-sm py-1 font-medium underline decoration-blanco/40 decoration-1 underline-offset-[0.2em] transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:decoration-blanco focus-visible:outline-aqua">
+                        Gestionar datos en admin
+                    </a>
+                @endif
             </div>
         </div>
     </section>

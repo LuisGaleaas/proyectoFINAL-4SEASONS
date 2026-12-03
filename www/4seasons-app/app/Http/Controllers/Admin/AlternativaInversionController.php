@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AlternativaInversionRequest;
 use App\Models\AlternativaInversion;
@@ -15,6 +16,26 @@ use Illuminate\View\View;
 
 class AlternativaInversionController extends Controller
 {
+    public function index(): View
+    {
+        $alternativas = AlternativaInversion::select([
+            'id',
+            'nombre',
+            'inversion_inicial',
+            'ingreso_anual',
+            'costo_operativo_anual',
+            'vida_util_anios',
+            'tasa_tmar',
+        ])
+            ->withCount(['costos', 'fuentesDatos', 'evidencias'])
+            ->orderBy('id')
+            ->get();
+
+        return view('admin.alternativas.index', [
+            'alternativas' => $alternativas,
+        ]);
+    }
+
     public function create(): View|RedirectResponse
     {
         $empresas = Empresa::orderBy('nombre')->get();
@@ -82,8 +103,12 @@ class AlternativaInversionController extends Controller
 
         $alternativa->delete();
 
+        $rutaDestino = auth()->user()?->role === UserRole::ADMIN
+            ? 'admin.index'
+            : 'admin.alternativas.index';
+
         return redirect()
-            ->route('admin.index')
+            ->route($rutaDestino)
             ->with('status', 'Alternativa de inversión eliminada.');
     }
 

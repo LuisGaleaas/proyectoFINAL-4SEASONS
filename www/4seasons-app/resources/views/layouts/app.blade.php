@@ -24,7 +24,7 @@
 
         @php
             $rol = auth()->check() ? auth()->user()->role->value : null;
-            $verEvaluacion = is_null($rol) || in_array($rol, ['admin', 'economista']);
+            $verEvaluacion = in_array($rol, ['admin', 'economista']);
             $verContabilidad = in_array($rol, ['admin', 'contador']);
 
             $enContabilidad = request()->routeIs(
@@ -37,7 +37,7 @@
 
         <header class="print:hidden">
             <nav aria-label="Principal"
-                 class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-10 gap-y-4 px-4 py-5 sm:px-6 lg:px-8">
+                 class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 py-5 sm:px-6 lg:px-8">
                 <a href="{{ route('inicio') }}" class="shrink-0 rounded-marca-sm">
                     <img src="{{ asset('images/marca/4seasons-logo.svg') }}"
                          alt="4Seasons, ir al inicio" width="130" height="40" class="h-10 w-auto">
@@ -119,12 +119,14 @@
 
                 <div class="flex items-center gap-3">
                     @if ($rol === 'admin')
-                        <a href="{{ url('/admin') }}"
-                           class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
-                            Panel (Admin)
-                        </a>
+                        @unless (request()->routeIs('admin.index'))
+                            <a href="{{ url('/admin') }}"
+                               class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
+                                Panel (Admin)
+                            </a>
+                        @endunless
                     @elseif ($rol === 'economista')
-                        <a href="{{ route('admin.alternativas.create') }}"
+                        <a href="{{ route('admin.alternativas.index') }}"
                            class="inline-flex min-h-11 items-center rounded-marca-sm border border-azul/25 px-4 text-[15px] font-medium transition-[color,background-color,border-color,text-decoration-color] duration-200 hover:border-azul hover:bg-blanco active:translate-y-px">
                             Panel (Economista)
                         </a>

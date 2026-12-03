@@ -76,7 +76,7 @@
     @endphp
 
     <div class="mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:px-8">
-        <a href="{{ route('admin.index') }}" class="btn btn-fantasma btn-chico -ml-3">
+        <a href="{{ auth()->user()?->role === \App\Enums\UserRole::ADMIN ? route('admin.index') : route('admin.alternativas.index') }}" class="btn btn-fantasma btn-chico -ml-3">
             <x-icono nombre="flecha-izq" class="size-4" />
             Volver al panel
         </a>

@@ -14,6 +14,9 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
+                <a href="{{ route('admin.usuarios.index') }}" class="btn btn-secundario">
+                    Usuarios
+                </a>
                 <a href="{{ route('dashboard') }}" class="btn btn-secundario">
                     Ver tablero
                     <x-icono nombre="flecha-der" class="size-4" />
