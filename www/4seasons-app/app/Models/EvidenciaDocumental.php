@@ -51,7 +51,7 @@ class EvidenciaDocumental extends Model
     }
 
     /**
-     * Devuelve la etiqueta legible del tipo de evidencia (equivalente a get_tipo_display en Django).
+     * Devuelve la etiqueta legible del tipo de evidencia
      */
     protected function tipoLabel(): Attribute
     {

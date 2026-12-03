@@ -35,9 +35,6 @@ class CostoConcepto extends Model
         return $this->belongsTo(EvidenciaDocumental::class, 'fuente_evidencia_id');
     }
 
-    /**
-     * Equivalente a @property num_fuentes en Django.
-     */
     protected function numFuentes(): Attribute
     {
         return Attribute::make(
@@ -50,9 +47,7 @@ class CostoConcepto extends Model
         );
     }
 
-    /**
-     * Equivalente a @property fuentes_completas en Django.
-     */
+
     protected function fuentesCompletas(): Attribute
     {
         return Attribute::make(

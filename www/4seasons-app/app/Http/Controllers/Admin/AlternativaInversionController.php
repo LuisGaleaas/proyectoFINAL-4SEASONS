@@ -113,7 +113,7 @@ class AlternativaInversionController extends Controller
     }
 
     /**
-     * Sincroniza los inlines CostoConcepto y FuenteDato (equivalente a TabularInline de Django Admin).
+     * Sincroniza los inlines CostoConcepto y FuenteDato
      */
     private function sincronizarInlines(AlternativaInversion $alternativa, array $costosInput, array $fuentesInput): void
     {

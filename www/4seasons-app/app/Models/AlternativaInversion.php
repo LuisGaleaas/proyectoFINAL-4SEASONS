@@ -74,9 +74,6 @@ class AlternativaInversion extends Model
         return $this->hasMany(VarianzaAnual::class, 'alternativa_id')->orderBy('anio');
     }
 
-    /**
-     * Equivalente a @property total_costos_detallados en Django.
-     */
     protected function totalCostosDetallados(): Attribute
     {
         return Attribute::make(
@@ -85,7 +82,6 @@ class AlternativaInversion extends Model
     }
 
     /**
-     * Equivalente a @property costos_cuadran en Django.
      * Compara con tolerancia de centavos para evitar imprecisiones de punto flotante en PostgreSQL.
      */
     protected function costosCuadran(): Attribute
@@ -96,7 +92,6 @@ class AlternativaInversion extends Model
     }
 
     /**
-     * Equivalente a @property fuentes_por_dato en Django.
      * Agrupa las fuentes de respaldo de los 4 parámetros financieros clave.
      */
     protected function fuentesPorDato(): Attribute

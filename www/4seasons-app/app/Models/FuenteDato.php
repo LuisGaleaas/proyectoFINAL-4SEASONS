@@ -34,9 +34,7 @@ class FuenteDato extends Model
         return $this->belongsTo(EvidenciaDocumental::class, 'fuente_evidencia_id');
     }
 
-    /**
-     * Equivalente a get_dato_display() en Django.
-     */
+
     protected function datoLabel(): Attribute
     {
         return Attribute::make(
