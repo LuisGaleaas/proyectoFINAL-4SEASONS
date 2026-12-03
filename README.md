@@ -96,19 +96,7 @@ Comprueba el estado de los contenedores:
 docker compose ps
 ```
 
-### 5.2. Esperar la instalación de dependencias PHP
-
-En el primer inicio, si todavía no existe `vendor/autoload.php`, el contenedor `servidor` ejecuta automáticamente `composer install`. Este proceso puede tardar varios minutos.
-
-Para observar el proceso, ejecuta:
-
-```bash
-docker compose logs -f servidor
-```
-
-Espera a que termine la instalación de dependencias y Apache inicie. Después presiona `Ctrl + C` para dejar de mostrar los registros. Esto **no detiene** los contenedores.
-
-### 5.3. Crear la base de datos de la aplicación
+### 5.2. Crear la base de datos de la aplicación
 
 El servicio PostgreSQL está configurado para crear inicialmente una base de datos llamada `postgres`. La base de datos que utiliza Laravel, `db_4seasons`, debe crearse manualmente.
 
@@ -120,7 +108,7 @@ docker compose exec db psql -U postgres -c "CREATE DATABASE db_4seasons;"
 
 Este comando se ejecuta una sola vez por cada volumen de PostgreSQL nuevo. Si aparece un mensaje indicando que `db_4seasons` ya existe, no la crees de nuevo y continúa con el siguiente paso.
 
-### 5.4. Crear y configurar el archivo .env
+### 5.3. Crear y configurar el archivo .env
 
 El repositorio incluye el archivo `.env.example`, pero no incluye el archivo `.env` local. Desde la raíz del proyecto, crea una copia:
 
@@ -141,7 +129,7 @@ DB_USERNAME=postgres
 DB_PASSWORD=root123
 ```
 
-### 5.5. Preparar Laravel
+### 5.4. Preparar Laravel
 
 Desde la raíz del proyecto, ingresa al contenedor directamente en la carpeta de Laravel:
 
@@ -173,7 +161,7 @@ exit
 | `npm install` | Instala las dependencias del frontend. |
 | `npm run build` | Compila los recursos del frontend para su uso en la aplicación. |
 
-### 5.6. Abrir el sistema
+### 5.5. Abrir el sistema
 
 Abre en el navegador:
 
