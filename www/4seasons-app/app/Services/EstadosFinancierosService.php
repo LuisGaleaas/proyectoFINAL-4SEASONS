@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 
 class EstadosFinancierosService
 {
-    public function generar(?string $fechaInicio = null, ?string $fechaCorte = null, float $tasaIsr = 30.0): array
+    public function generar(?string $fechaInicio = null, ?string $fechaCorte = null, float $tasaIsr = 25.0): array
     {
         $fechaFin = $fechaCorte
             ? Carbon::parse($fechaCorte)->toDateString()
