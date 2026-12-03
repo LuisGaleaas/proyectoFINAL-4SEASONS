@@ -45,6 +45,11 @@ class AlternativaInversionSeeder extends Seeder
                         'descripcion' => 'Base Contable 4Seasons (Sucursal Usulután) — Partidas P-03/P-05 y entrevista operativa',
                         'archivo' => $rutasEvidencia['base_contable'],
                     ],
+                    'pdf_situacion_actual' => [
+                        'tipo' => 'COTIZACION',
+                        'descripcion' => 'Situacion actual 4Seasons',
+                        'archivo' => $rutasEvidencia['situacion_actual_pdf'],
+                    ],
                 ],
                 costosSpec: [
                     [
@@ -183,6 +188,16 @@ class AlternativaInversionSeeder extends Seeder
                         'descripcion' => 'Base Contable 4Seasons (Sucursal Usulután) — Liquidez Bancos y proyección de envíos',
                         'archivo' => $rutasEvidencia['base_contable'],
                     ],
+                    'pdf_lockers' => [
+                        'tipo' => 'COTIZACION',
+                        'descripcion' => 'Casilleros inteligentes Boxful',
+                        'archivo' => $rutasEvidencia['boxful_lockers_pdf'],
+                    ],
+                    'img_lockers' => [
+                        'tipo' => 'COTIZACION',
+                        'descripcion' => 'Precio Lockers Boxful',
+                        'archivo' => $rutasEvidencia['boxful_lockers_png'],
+                    ],
                 ],
                 costosSpec: [
                     [
@@ -248,6 +263,16 @@ class AlternativaInversionSeeder extends Seeder
                         'tipo' => 'ESTADO_FINANCIERO',
                         'descripcion' => 'Base Contable 4Seasons (Sucursal Usulután) — Liquidez Bancos y proyección de envíos',
                         'archivo' => $rutasEvidencia['base_contable'],
+                    ],
+                    'img_envios' => [
+                        'tipo' => 'COTIZACION',
+                        'descripcion' => 'Envio a 3.99 (nivel nacional)',
+                        'archivo' => $rutasEvidencia['boxful_envios_png'],
+                    ],
+                    'pdf_envios' => [
+                        'tipo' => 'COTIZACION',
+                        'descripcion' => 'Alternativa envio a domicilio boxful',
+                        'archivo' => $rutasEvidencia['boxful_envios_pdf'],
                     ],
                 ],
                 costosSpec: [
@@ -357,8 +382,29 @@ class AlternativaInversionSeeder extends Seeder
 
         $rutas = [];
         foreach ($archivos as $clave => $info) {
+            if ($clave === 'base_contable') {
+                continue;
+            }
             $disk->put($info['ruta'], $info['html']);
             $rutas[$clave] = $info['ruta'];
+        }
+
+        $archivosVersionados = [
+            'base_contable' => 'base_contable_4seasons.pdf',
+            'situacion_actual_pdf' => 'situacion_actual_4seasons.pdf',
+            'boxful_lockers_pdf' => 'boxful_smart_lockers_doc.pdf',
+            'boxful_lockers_png' => 'boxful_smart_lockers_precio.png',
+            'boxful_envios_png' => 'boxful_envios_precio_399.png',
+            'boxful_envios_pdf' => 'boxful_envios_domicilio_doc.pdf',
+        ];
+
+        foreach ($archivosVersionados as $clave => $nombreArchivo) {
+            $origen = database_path('seeders/evidencias/' . $nombreArchivo);
+            $destino = 'evidencias/' . $nombreArchivo;
+            if (is_file($origen)) {
+                $disk->put($destino, (string) file_get_contents($origen));
+            }
+            $rutas[$clave] = $destino;
         }
 
         return $rutas;

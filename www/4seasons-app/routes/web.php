@@ -22,6 +22,9 @@ Route::get('/', [EvaluacionController::class, 'inicio'])->name('inicio');
 Route::middleware(['auth', 'prevent-back-history', 'role:' . UserRole::ADMIN->value . ',' . UserRole::ECONOMISTA->value])->group(function () {
     Route::get('/dashboard', [EvaluacionController::class, 'dashboard'])->name('dashboard');
     Route::get('/reemplazo', [EvaluacionController::class, 'reemplazo'])->name('reemplazo');
+    Route::get('/storage/evidencias/{archivo}', [EvidenciaDocumentalController::class, 'mostrar'])
+        ->where('archivo', '[A-Za-z0-9._-]+')
+        ->name('evidencias.mostrar');
 });
 
 
