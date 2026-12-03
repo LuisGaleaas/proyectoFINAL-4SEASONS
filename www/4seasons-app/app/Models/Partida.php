@@ -21,7 +21,6 @@ class Partida extends Model
     protected $table = 'partidas';
 
     protected $fillable = [
-        'partida_id',
         'fecha',
         'asiento',
         'concepto',

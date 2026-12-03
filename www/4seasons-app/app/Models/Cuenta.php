@@ -13,7 +13,6 @@ class Cuenta extends Model
     public const TIPOS_SALDO = ['Deudor', 'Acreedor'];
 
     protected $fillable = [
-        'cuentas_id',
         'cuenta',
         'codigo',
         'saldo',
