@@ -141,8 +141,6 @@ DB_USERNAME=postgres
 DB_PASSWORD=root123
 ```
 
-Guarda los cambios. El archivo `.env` es de configuración local y no debe subirse al repositorio.
-
 ### 5.5. Preparar Laravel
 
 Desde la raíz del proyecto, ingresa al contenedor directamente en la carpeta de Laravel:
