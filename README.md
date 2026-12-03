@@ -96,17 +96,17 @@ Comprueba el estado de los contenedores:
 docker compose ps
 ```
 
-### 5.2. Crear la base de datos de la aplicación
+### 5.2. Esperar la instalación de dependencias PHP
 
-El servicio PostgreSQL está configurado para crear inicialmente una base de datos llamada `postgres`. La base de datos que utiliza Laravel, `db_4seasons`, debe crearse manualmente.
+En el primer inicio, si todavía no existe `vendor/autoload.php`, el contenedor `servidor` ejecuta automáticamente `composer install`. Este proceso puede tardar varios minutos.
 
-Ejecuta:
+Para observar el proceso, ejecuta:
 
 ```bash
-docker compose exec db psql -U postgres -c "CREATE DATABASE db_4seasons;"
+docker compose logs -f servidor
 ```
 
-Este comando se ejecuta una sola vez por cada volumen de PostgreSQL nuevo. Si aparece un mensaje indicando que `db_4seasons` ya existe, no la crees de nuevo y continúa con el siguiente paso.
+Espera a que termine la instalación de dependencias y Apache inicie. Después presiona `Ctrl + C` para dejar de mostrar los registros. Esto **no detiene** los contenedores.
 
 ### 5.3. Crear y configurar el archivo .env
 
