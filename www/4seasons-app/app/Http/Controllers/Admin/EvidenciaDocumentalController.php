@@ -8,9 +8,20 @@ use App\Models\AlternativaInversion;
 use App\Models\EvidenciaDocumental;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EvidenciaDocumentalController extends Controller
 {
+    public function mostrar(string $archivo): StreamedResponse
+    {
+        $ruta = 'evidencias/' . basename($archivo);
+        $disco = Storage::disk('public');
+
+        abort_unless($disco->exists($ruta), 404);
+
+        return $disco->response($ruta);
+    }
+
     public function store(EvidenciaDocumentalRequest $request, AlternativaInversion $alternativa): RedirectResponse
     {
         $rutaArchivo = $request->file('archivo')->store('evidencias', 'public');
